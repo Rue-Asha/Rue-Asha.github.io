@@ -11,7 +11,11 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BuildFailedError, formatFieldError } from "../src/errors.ts";
+import {
+  BuildFailedError,
+  formatFieldError,
+  formatWarning,
+} from "../src/errors.ts";
 import { buildSite } from "../src/site-builder.ts";
 import { homeIntro, profile, site } from "../site.config.ts";
 
@@ -32,6 +36,9 @@ async function main(): Promise<number> {
       `Built ${String(manifest.pagesWritten.length)} pages into ${manifest.outputRoot}/ ` +
         `(${String(manifest.sourceToOutput.length)} from content files).`,
     );
+    for (const warning of manifest.warnings) {
+      console.warn(formatWarning(warning));
+    }
     return 0;
   } catch (cause) {
     if (cause instanceof BuildFailedError) {

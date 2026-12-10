@@ -8,8 +8,11 @@
  * the owning component and named in the rule it implements.
  */
 
-/** ContentFile.kind — derived from the top content directory, never declared (BR1.3). */
-export type ContentKind = "post" | "project";
+/**
+ * ContentFile.kind — derived from the top content directory and, for a
+ * sub-page, from its depth below a project; never declared (BR1.3).
+ */
+export type ContentKind = "post" | "project" | "subpage";
 
 /**
  * A message naming the offending file path and the offending field name.
@@ -29,6 +32,16 @@ export interface FieldError {
 }
 
 /**
+ * A non-fatal finding with the {@link FieldError} shape: reported by `build`
+ * and `check`, never a reason to abort or to exit non-zero.
+ */
+export interface BuildWarning {
+  readonly path: string;
+  readonly field: string;
+  readonly message: string;
+}
+
+/**
  * ContentFile — one item of authored content as found on disk and parsed.
  * Owned by ContentSource; the only entity that knows about the file system.
  */
@@ -40,6 +53,11 @@ export interface ContentFile {
   readonly kind: ContentKind;
   /** The item's own directory name; lowercase kebab-case ASCII (BR1.4). */
   readonly slug: string;
+  /**
+   * The directories below the kind root, ending with `slug`: `["homelab"]` for
+   * a project, `["homelab", "decisions", "lxc-per-app"]` for a sub-page.
+   */
+  readonly segments: readonly string[];
   readonly frontMatter: Readonly<Record<string, unknown>>;
   readonly body: string;
   /** True when front matter carries `draft: true`, and only then (BR1.6). */
@@ -74,6 +92,8 @@ export interface Post {
    * follows (BR3.5).
    */
   readonly kicker?: string;
+  /** Site paths of related pages, in declared order. */
+  readonly related: readonly string[];
   /** The Markdown body, unrendered at this layer. */
   readonly body: string;
   /** Repository-relative path of the source file, for error messages and the manifest. */
@@ -94,6 +114,10 @@ export interface Project {
   readonly liveUrl?: string;
   /** Orders; never selects. Absent means false (BR3.6, BR3.7). */
   readonly featured: boolean;
+  /** Strict `YYYY-MM-DD`; absent means no Verified row and no staleness warning. */
+  readonly verified?: string;
+  /** Site paths of related pages, in declared order. */
+  readonly related: readonly string[];
   /**
    * The Markdown write-up body.
    *
@@ -103,6 +127,64 @@ export interface Project {
    */
   readonly body: string;
   readonly sourcePath: string;
+}
+
+export type SubPageLayout = "decisions" | "catalog";
+
+export type AdrStatus = "accepted" | "superseded";
+
+/** SubPage — a page nested below a project, up to two levels deep. Owned by SubPageCatalog. */
+export interface SubPage {
+  readonly projectSlug: string;
+  /** The directories below the project: `[sub]` or `[sub, child]`. */
+  readonly segments: readonly string[];
+  /** The last segment. */
+  readonly slug: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly order?: number;
+  readonly verified?: string;
+  readonly related: readonly string[];
+  readonly layout?: SubPageLayout;
+  /** Set on the children of a `layout: decisions` page (ADR pages). */
+  readonly status?: AdrStatus;
+  readonly date?: string;
+  /** The slug of a sibling ADR; required when `status` is `superseded`. */
+  readonly supersededBy?: string;
+  readonly body: string;
+  readonly sourcePath: string;
+}
+
+/** One resolved `related` entry: the target's site path and its title. */
+export interface RelatedLink {
+  readonly path: string;
+  readonly title: string;
+}
+
+export type HomelabCategory = "app" | "network" | "delivery";
+
+/** One guest of the homelab, as the committed snapshot records it. */
+export interface HomelabService {
+  readonly name: string;
+  readonly category: HomelabCategory;
+  readonly purpose: string;
+  /** Apps only. */
+  readonly repo?: string;
+  /** Apps only. */
+  readonly version?: string;
+}
+
+/** HomelabSnapshot — the committed `data/homelab.json`. */
+export interface HomelabSnapshot {
+  readonly source: {
+    readonly repo: string;
+    readonly url: string;
+    readonly sha: string;
+  };
+  /** `YYYY-MM-DD`. */
+  readonly syncedAt: string;
+  /** Sorted app → network → delivery, then by name. */
+  readonly services: readonly HomelabService[];
 }
 
 /** SiteMetadata — the site-level values no content file carries. Owned by PageRenderer. */
@@ -153,6 +235,7 @@ export interface BuildManifest {
   readonly sourceToOutput: readonly SourceOutputRow[];
   /** ISO 8601 timestamp. */
   readonly startedAt: string;
+  readonly warnings: readonly BuildWarning[];
 }
 
 /** CheckReport result values. `not-run` occurs only when the build failed (BR6.5). */
@@ -177,4 +260,6 @@ export interface CheckReport {
   readonly failures: readonly CheckFailure[];
   /** True when any of the three results is `fail`. A `not-run` is never a pass (BR6.5). */
   readonly blocking: boolean;
+  /** The build's warnings. Never blocking; empty when the build failed. */
+  readonly warnings: readonly BuildWarning[];
 }

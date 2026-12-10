@@ -1,0 +1,16 @@
+{
+  "source": {
+    "repo": "Rue-Asha/Homelab-Managment",
+    "url": "https://github.com/Rue-Asha/Homelab-Managment",
+    "sha": "0123456789ab"
+  },
+  "syncedAt": "2026-12-9",
+  "services": [
+    {
+      "name": "Life Manager",
+      "category": "app",
+      "purpose": "Weekly-sprint planning with one backlog and a Today view.",
+      "repo": "https://github.com/Rue-Asha/Life-Manager"
+    }
+  ]
+}

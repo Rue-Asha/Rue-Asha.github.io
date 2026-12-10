@@ -2,6 +2,9 @@
 title: My own AI workflow
 summary: Why vibe coding wasn't enough, what I took from AI-DLC and a talk on agent harnesses, and the workflow I ended up building for one person.
 date: 2026-10-17
+related:
+  - /projects/homelab/decisions/agent-hooks-over-prose/
+  - /projects/homelab/security/
 ---
 
 Hey again!

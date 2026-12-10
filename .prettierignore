@@ -15,6 +15,10 @@ coverage/
 node_modules/
 package-lock.json
 
-# The AI-DLC workspace and the tooling directories are not site code.
+# The AI-DLC workspace, the planning files and the tooling directories are not
+# site code.
 aidlc/
+openspec/
+graphify-out/
+tests/u6/fixtures/
 .claude/

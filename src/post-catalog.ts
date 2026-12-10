@@ -12,12 +12,14 @@ import {
   parseIsoDate,
   sortPosts,
 } from "./content-transforms.ts";
-import type { ContentFile, FieldError, Post } from "./types.ts";
+import { readRelated } from "./related.ts";
+import type { BuildWarning, ContentFile, FieldError, Post } from "./types.ts";
 
 export interface PostCatalogResult {
   /** Ordered by declared date descending, ties broken by slug ascending (BR2.4). */
   readonly posts: readonly Post[];
   readonly errors: readonly FieldError[];
+  readonly warnings: readonly BuildWarning[];
 }
 
 export interface PostCatalogOptions {
@@ -272,6 +274,9 @@ export function buildPostCatalog(
     const kicker = readKicker(file.frontMatter, file.path);
     if ("error" in kicker) fileErrors.push(kicker.error);
 
+    const related = readRelated(file.frontMatter, file.path);
+    if ("error" in related) fileErrors.push(related.error);
+
     if (fileErrors.length > 0) {
       errors.push(...fileErrors);
       continue;
@@ -284,10 +289,11 @@ export function buildPostCatalog(
       date: (date as { value: string }).value,
       tags: (tags as { value: string[] }).value,
       kicker: (kicker as { value: string | undefined }).value,
+      related: (related as { value: string[] }).value,
       body: file.body,
       sourcePath: file.path,
     });
   }
 
-  return { posts: sortPosts(posts), errors };
+  return { posts: sortPosts(posts), errors, warnings: [] };
 }

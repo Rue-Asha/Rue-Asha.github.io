@@ -1,0 +1,5 @@
+---
+life_manager_smoke_headers:
+  Host: "{{ nginx_server_name }}"
+
+common_timezone: Europe/Berlin

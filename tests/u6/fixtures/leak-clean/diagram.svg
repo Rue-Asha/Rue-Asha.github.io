@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" role="img">
+<title>A diagram with an embedded font</title>
+<defs><style>@font-face{font-family:'Plex Sans';font-weight:400;src:url(data:font/woff2;base64,d09GMgABAAAA/runner01/AAAA+aabbccddeeff00112233==) format('woff2')}</style></defs>
+<text x="2" y="12" font-weight="400">Unit 01</text>
+</svg>

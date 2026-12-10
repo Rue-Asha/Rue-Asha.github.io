@@ -20,6 +20,7 @@ function aFile(
     directory: `content/posts/${slug}`,
     kind: "post",
     slug,
+    segments: [slug],
     frontMatter,
     body: "Body text.",
     isDraft: false,

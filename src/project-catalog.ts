@@ -7,18 +7,26 @@
  * acts on them.
  */
 
-import { fieldError } from "./errors.ts";
+import { fieldError, fieldWarning } from "./errors.ts";
 import {
   deriveSummary,
+  deriveVerified,
   parseIsoDate,
   sortProjects,
 } from "./content-transforms.ts";
-import type { ContentFile, FieldError, Project } from "./types.ts";
+import { readRelated } from "./related.ts";
+import type {
+  BuildWarning,
+  ContentFile,
+  FieldError,
+  Project,
+} from "./types.ts";
 
 export interface ProjectCatalogResult {
   /** Ordered featured-first, then year descending, then slug ascending (BR3.7). */
   readonly projects: readonly Project[];
   readonly errors: readonly FieldError[];
+  readonly warnings: readonly BuildWarning[];
 }
 
 export interface ProjectCatalogOptions {
@@ -257,6 +265,7 @@ export function buildProjectCatalog(
   options: ProjectCatalogOptions,
 ): ProjectCatalogResult {
   const errors: FieldError[] = [];
+  const warnings: BuildWarning[] = [];
   const projects: Project[] = [];
 
   for (const file of files) {
@@ -293,9 +302,24 @@ export function buildProjectCatalog(
     const featured = readFeatured(file.frontMatter, file.path);
     if ("error" in featured) fileErrors.push(featured.error);
 
+    const verified = deriveVerified(
+      file.frontMatter["verified"],
+      options.buildDate,
+    );
+    if (!verified.ok) {
+      fileErrors.push(fieldError(file.path, "verified", `${verified.reason}.`));
+    }
+
+    const related = readRelated(file.frontMatter, file.path);
+    if ("error" in related) fileErrors.push(related.error);
+
     if (fileErrors.length > 0) {
       errors.push(...fileErrors);
       continue;
+    }
+
+    if (verified.ok && verified.warning !== undefined) {
+      warnings.push(fieldWarning(file.path, "verified", verified.warning));
     }
 
     const resolvedLiveUrl = (liveUrl as { value?: string }).value;
@@ -310,6 +334,10 @@ export function buildProjectCatalog(
       repo: (repo as { value: string }).value,
       ...(resolvedLiveUrl === undefined ? {} : { liveUrl: resolvedLiveUrl }),
       featured: (featured as { value: boolean }).value,
+      ...(verified.ok && verified.date !== undefined
+        ? { verified: verified.date }
+        : {}),
+      related: (related as { value: string[] }).value,
       body: file.body,
       sourcePath: file.path,
     });
@@ -317,5 +345,5 @@ export function buildProjectCatalog(
 
   // Ordering is total, never a filter: `featured` decides position and can never
   // remove a project from the list (BR3.7).
-  return { projects: sortProjects(projects), errors };
+  return { projects: sortProjects(projects), errors, warnings };
 }

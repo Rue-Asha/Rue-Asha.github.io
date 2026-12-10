@@ -132,6 +132,7 @@ describe("ContentSource", () => {
       path: "content/posts/duplicate/index.md",
       kind: "post",
       slug: "duplicate",
+      segments: ["duplicate"],
       frontMatter: {},
       body: "",
       isDraft: false,
@@ -146,5 +147,27 @@ describe("ContentSource", () => {
     expect(errors.every((error) => error.field === "slug")).toBe(true);
     expect(errors[0]?.message).toContain("content/posts/duplicate");
     expect(errors[0]?.message).toContain("content/posts/duplicate-copy");
+  });
+
+  it("keys sub-pages on their whole path, so one name under two parents is no duplicate (S1)", () => {
+    const subPage = (segments: string[]): ContentFile => ({
+      path: `content/projects/${segments.join("/")}/index.md`,
+      directory: `content/projects/${segments.join("/")}`,
+      kind: "subpage",
+      slug: segments.at(-1) ?? "",
+      segments,
+      frontMatter: {},
+      body: "",
+      isDraft: false,
+      assets: [],
+    });
+
+    expect(
+      findDuplicateSlugs([
+        subPage(["alpha", "notes"]),
+        subPage(["alpha", "decisions", "notes"]),
+        subPage(["beta", "notes"]),
+      ]),
+    ).toEqual([]);
   });
 });

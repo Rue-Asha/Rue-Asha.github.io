@@ -22,14 +22,14 @@
  *     work is worse than one that is not there.
  *
  * About's prose and its contact links are template literals, authored here
- * (BR10.1): `ContentFile.kind` stays at exactly post and project, so no missing
- * or malformed content file can make that page lose its text.
+ * (BR10.1): `ContentFile.kind` has no About kind, so no missing or malformed
+ * content file can make that page lose its text.
  */
 
 import { escapeHtml } from "../markup-renderer.ts";
 import type { BodyHeading } from "../markup-renderer.ts";
 import { formatDisplayDate, parseIsoDate } from "../content-transforms.ts";
-import type { Post, Project, SiteProfile } from "../types.ts";
+import type { Post, Project, RelatedLink, SiteProfile } from "../types.ts";
 import {
   DEFAULT_PROFILE,
   OUTPUT_PATHS,
@@ -42,6 +42,14 @@ import {
   projectOutputPath,
   projectPath,
 } from "./shell.ts";
+import {
+  type SectionNavData,
+  renderContents,
+  renderRelated,
+  renderSectionNav,
+  renderVerifiedRow,
+  specItem,
+} from "./sections.ts";
 
 /**
  * How many of each ordered list Home shows.
@@ -149,16 +157,6 @@ function readout(cells: readonly (readonly [string, string])[]): string {
     ),
     "        </div>",
     "      </div>",
-  ].join("\n");
-}
-
-/** One key/value line in a spec list. The value is already-escaped markup. */
-function specItem(key: string, valueHtml: string, indent: string): string {
-  return [
-    `${indent}<div class="spec__item">`,
-    `${indent}  <dt class="spec__key">${escapeHtml(key)}</dt>`,
-    `${indent}  <dd class="spec__val">${valueHtml}</dd>`,
-    `${indent}</div>`,
   ].join("\n");
 }
 
@@ -675,6 +673,7 @@ export function renderPost(
   bodyHtml: string,
   headings: readonly BodyHeading[] = [],
   neighbours: PostNeighbours = {},
+  related: readonly RelatedLink[] = [],
 ): PageDefinition {
   const words = countWords(post.body);
   const minutes = readingMinutes(post.body);
@@ -720,31 +719,9 @@ export function renderPost(
     "        </header>",
   ].join("\n");
 
-  const contents =
-    headings.length > 1
-      ? [
-          '          <aside class="toc" aria-label="Contents">',
-          '            <div class="toc__panel panel">',
-          '              <div class="panel__head">',
-          '                <span class="lbl">Contents</span>',
-          `                <span class="lbl panel__head-end">${pad2(headings.length)}</span>`,
-          "              </div>",
-          '              <ol class="toc__list">',
-          ...headings.map((heading, index) =>
-            [
-              "                <li>",
-              `                  <a class="toc__link" href="#${escapeHtml(heading.id)}">`,
-              `                    <span class="toc__num">${pad2(index + 1)}</span>`,
-              `                    <span>${heading.html}</span>`,
-              "                  </a>",
-              "                </li>",
-            ].join("\n"),
-          ),
-          "              </ol>",
-          "            </div>",
-          "          </aside>",
-        ].join("\n")
-      : "";
+  const contents = renderContents(headings);
+
+  const relatedList = renderRelated(related);
 
   const nextLinks: string[] = [];
   if (neighbours.older) {
@@ -784,6 +761,7 @@ export function renderPost(
       "          </div>",
       ...(contents === "" ? [] : [contents]),
       "        </div>",
+      ...(relatedList === "" ? [] : [relatedList]),
       ...(nextLinks.length === 0
         ? []
         : [
@@ -817,6 +795,10 @@ export function renderProject(
   bodyHtml: string,
   index = 0,
   next?: Project,
+  extras: {
+    sectionNav?: SectionNavData;
+    related?: readonly RelatedLink[];
+  } = {},
 ): PageDefinition {
   const links = [
     [
@@ -836,6 +818,7 @@ export function renderProject(
     );
   }
 
+  const verified = renderVerifiedRow(project.verified, "                ");
   const rail = [
     '              <dl class="spec">',
     specItem("Year", escapeHtml(String(project.year)), "                "),
@@ -852,8 +835,12 @@ export function renderProject(
       ),
       "                ",
     ),
+    ...(verified === "" ? [] : [verified]),
     "              </dl>",
   ].join("\n");
+
+  const sectionNav = renderSectionNav(extras.sectionNav);
+  const relatedList = renderRelated(extras.related ?? []);
 
   return {
     outputPath: projectOutputPath(project.slug),
@@ -875,6 +862,7 @@ export function renderProject(
       `            <p class="project__summary">${escapeHtml(project.summary)}</p>`,
       "          </div>",
       "        </header>",
+      ...(sectionNav === "" ? [] : [sectionNav]),
       '        <div class="project__body">',
       // The rail precedes the body in document order (BR9.5), even though the
       // grid draws it to the right of the prose on a wide screen. Keeping it
@@ -894,6 +882,7 @@ export function renderProject(
       bodyHtml.trimEnd(),
       "          </div>",
       "        </div>",
+      ...(relatedList === "" ? [] : [relatedList]),
       ...(next === undefined
         ? []
         : [
@@ -916,8 +905,8 @@ export function renderProject(
  * The About page's prose, one entry per paragraph (BR10.1, BR10.3).
  *
  * Held here in the template rather than in a content file, which is BR10.1's
- * whole point: `ContentFile.kind` stays at exactly post and project, and no
- * missing or malformed content file can make this page lose its prose. The
+ * whole point: `ContentFile.kind` has no About kind, and no missing or
+ * malformed content file can make this page lose its prose. The
  * accepted cost is that editing it is a code change on a branch, and the
  * formatter rewrites its line breaks.
  */

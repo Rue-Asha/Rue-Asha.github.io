@@ -19,16 +19,21 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 
-import { BuildFailedError, fieldError } from "./errors.ts";
+import { BuildFailedError, fieldError, sortFieldErrors } from "./errors.ts";
 import {
   FEED_OUTPUT_PATH,
   SITEMAP_OUTPUT_PATH,
   buildAtomFeed,
   buildSitemap,
+  sortAdrs,
+  toSitePath,
 } from "./content-transforms.ts";
 import { itemsOfKind, loadContent } from "./content-source.ts";
 import { buildPostCatalog } from "./post-catalog.ts";
 import { buildProjectCatalog } from "./project-catalog.ts";
+import { buildSubPageCatalog, childrenOf } from "./subpage-catalog.ts";
+import { type RelatedSource, resolveRelated } from "./related.ts";
+import { loadHomelabSnapshot } from "./homelab-snapshot.ts";
 import {
   createMarkupRenderer,
   extractHeadings,
@@ -40,7 +45,10 @@ import {
   postOutputPath,
   postPath,
   projectOutputPath,
+  projectPath,
   renderDocument,
+  subPageOutputPath,
+  subPagePath,
 } from "./page-renderer/shell.ts";
 import {
   renderAbout,
@@ -51,13 +59,22 @@ import {
   renderProjects,
   renderWriting,
 } from "./page-renderer/pages.ts";
+import {
+  type SectionNavData,
+  renderSubPage,
+} from "./page-renderer/sections.ts";
 import type {
   BuildManifest,
+  BuildWarning,
   ContentFile,
   FieldError,
+  Post,
+  Project,
+  RelatedLink,
   SourceOutputRow,
   SiteMetadata,
   SiteProfile,
+  SubPage,
 } from "./types.ts";
 
 /** Where the build writes, relative to the repository root (CA1). */
@@ -126,9 +143,16 @@ export interface BuildOptions {
   readonly startedAt?: Date;
 }
 
-/** Today's date in UTC, as `YYYY-MM-DD`. */
+const BERLIN_DAY = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Berlin",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** The day it is in Berlin, as `YYYY-MM-DD`: `verified` and `syncedAt` are written by hand on that clock. */
 export function todayIso(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  return BERLIN_DAY.format(now);
 }
 
 /** One rendered page, held in memory until the whole site has rendered. */
@@ -175,6 +199,136 @@ function fenceLanguageErrors(items: readonly ContentFile[]): FieldError[] {
   return errors;
 }
 
+/** Where an item's page is written. */
+function itemOutputPath(item: ContentFile): string {
+  switch (item.kind) {
+    case "post":
+      return postOutputPath(item.slug);
+    case "project":
+      return projectOutputPath(item.slug);
+    case "subpage": {
+      const [projectSlug = item.slug, ...below] = item.segments;
+      return subPageOutputPath(projectSlug, below);
+    }
+  }
+}
+
+/**
+ * Where one of an item's assets is written: beside the item's page, at the
+ * same path relative to it as in the source directory (FA2, CA3).
+ */
+function assetOutputPath(item: ContentFile, asset: string): string {
+  return path.posix.join(
+    path.posix.dirname(itemOutputPath(item)),
+    path.posix.relative(item.directory, asset),
+  );
+}
+
+/**
+ * Every asset that would be copied over a page (S1). Assets are written after
+ * pages, so without this a stray `index.html` beside an `index.md` would
+ * silently replace the built page.
+ */
+function assetCollisionErrors(items: readonly ContentFile[]): FieldError[] {
+  const pagePaths = new Set(items.map(itemOutputPath));
+  const errors: FieldError[] = [];
+
+  for (const item of items) {
+    for (const asset of item.assets) {
+      const outputPath = assetOutputPath(item, asset);
+      if (!pagePaths.has(outputPath)) continue;
+      errors.push(
+        fieldError(
+          asset,
+          "asset",
+          `would be copied to ${outputPath}, which is a page this build writes. ` +
+            "Rename or remove the file.",
+        ),
+      );
+    }
+  }
+
+  return errors;
+}
+
+/**
+ * The section nav of one page of a project, or `undefined` when the project has
+ * no sub-pages (S3). `page` is absent on the project page itself; on a page two
+ * levels down, the child above it is the current entry.
+ */
+function sectionNavFor(
+  project: Project,
+  sections: readonly SubPage[],
+  page?: SubPage,
+): SectionNavData | undefined {
+  if (sections.length === 0) return undefined;
+  const [section] = page?.segments ?? [];
+  return {
+    overview: { title: "Overview", path: projectPath(project.slug) },
+    children: sections.map((child) => ({
+      title: child.title,
+      path: subPagePath(project.slug, child.segments),
+    })),
+    currentPath:
+      section === undefined
+        ? projectPath(project.slug)
+        : subPagePath(project.slug, [section]),
+    mode: page !== undefined && page.segments.length > 1 ? "ancestor" : "page",
+  };
+}
+
+/** The sibling a superseded ADR names as its successor (S4). */
+function successorOf(
+  page: SubPage,
+  siblings: readonly SubPage[],
+): { title: string; path: string } | undefined {
+  if (page.status !== "superseded") return undefined;
+  const successor = siblings.find(
+    (sibling) => sibling.slug === page.supersededBy,
+  );
+  return successor === undefined
+    ? undefined
+    : {
+        title: successor.title,
+        path: subPagePath(successor.projectSlug, successor.segments),
+      };
+}
+
+/**
+ * Every page that may declare `related`, and the title each page's site path
+ * resolves to: post `title`, project `name`, sub-page `title`.
+ */
+function relatedInputs(
+  posts: readonly Post[],
+  projects: readonly Project[],
+  subPages: readonly SubPage[],
+): { sources: RelatedSource[]; titles: Map<string, string> } {
+  const pages = [
+    ...posts.map((post) => ({
+      sourcePath: post.sourcePath,
+      sitePath: postPath(post.slug),
+      related: post.related,
+      title: post.title,
+    })),
+    ...projects.map((project) => ({
+      sourcePath: project.sourcePath,
+      sitePath: projectPath(project.slug),
+      related: project.related,
+      title: project.name,
+    })),
+    ...subPages.map((page) => ({
+      sourcePath: page.sourcePath,
+      sitePath: subPagePath(page.projectSlug, page.segments),
+      related: page.related,
+      title: page.title,
+    })),
+  ];
+  return {
+    sources: pages,
+    titles: new Map(pages.map((page) => [page.sitePath, page.title])),
+  };
+}
+
 /**
  * Run the build.
  *
@@ -200,13 +354,49 @@ export async function buildSite(options: BuildOptions): Promise<BuildManifest> {
   const projectFiles = itemsOfKind(loaded.items, "project");
   const postCatalog = buildPostCatalog(postFiles, { buildDate });
   const projectCatalog = buildProjectCatalog(projectFiles, { buildDate });
+  const subPageCatalog = buildSubPageCatalog(
+    itemsOfKind(loaded.items, "subpage"),
+    projectCatalog.projects,
+    { buildDate },
+  );
+
+  // Resolved after every catalog, because a related entry may name any page of
+  // the build and its title comes from that page's catalog entry.
+  const related = relatedInputs(
+    postCatalog.posts,
+    projectCatalog.projects,
+    subPageCatalog.pages,
+  );
+  const resolved = resolveRelated(
+    related.sources,
+    related.titles,
+    new Set(loaded.items.map((item) => toSitePath(itemOutputPath(item)))),
+  );
+
+  // Only a catalog page reads the snapshot, so a tree without one builds
+  // whether or not the file exists (S10).
+  const snapshot = subPageCatalog.pages.some(
+    (page) => page.layout === "catalog",
+  )
+    ? await loadHomelabSnapshot(repoRoot, { buildDate })
+    : undefined;
 
   const errors: FieldError[] = [
     ...loaded.errors,
     ...postCatalog.errors,
     ...projectCatalog.errors,
+    ...subPageCatalog.errors,
+    ...resolved.errors,
+    ...(snapshot?.errors ?? []),
     ...fenceLanguageErrors(loaded.items),
+    ...assetCollisionErrors(loaded.items),
   ];
+  const warnings: BuildWarning[] = sortFieldErrors([
+    ...postCatalog.warnings,
+    ...projectCatalog.warnings,
+    ...subPageCatalog.warnings,
+    ...(snapshot?.warnings ?? []),
+  ]);
 
   if (errors.length > 0) {
     // Abort before the render phase. No page, no sitemap, no manifest, and any
@@ -232,6 +422,15 @@ export async function buildSite(options: BuildOptions): Promise<BuildManifest> {
   const markup = await createMarkupRenderer();
   const pages: RenderedPage[] = [];
   const sourceToOutput: SourceOutputRow[] = [];
+  const relatedOf = (sourcePath: string): readonly RelatedLink[] =>
+    resolved.links.get(sourcePath) ?? [];
+  // A catalog row links to the project whose `repo` is the row's repo URL.
+  const appPaths = new Map(
+    projectCatalog.projects.map((project) => [
+      project.repo,
+      projectPath(project.slug),
+    ]),
+  );
 
   const emit = (page: PageDefinition): void => {
     pages.push({
@@ -262,10 +461,13 @@ export async function buildSite(options: BuildOptions): Promise<BuildManifest> {
   for (const [index, post] of posts.entries()) {
     const html = await markup.render(post.body);
     emit(
-      renderPost(post, html, extractHeadings(html), {
-        newer: posts[index - 1],
-        older: posts[index + 1],
-      }),
+      renderPost(
+        post,
+        html,
+        extractHeadings(html),
+        { newer: posts[index - 1], older: posts[index + 1] },
+        relatedOf(post.sourcePath),
+      ),
     );
     sourceToOutput.push({
       sourcePath: post.sourcePath,
@@ -278,13 +480,19 @@ export async function buildSite(options: BuildOptions): Promise<BuildManifest> {
   // dead end. A single-project site gets no rail at all rather than one
   // pointing at the page the reader is on.
   const projects = projectCatalog.projects;
+  const subPages = subPageCatalog.pages;
   for (const [index, project] of projects.entries()) {
+    const sections = childrenOf(subPages, project.slug, []);
     emit(
       renderProject(
         project,
         await markup.render(project.body),
         index,
         projects.length > 1 ? (projects[index + 1] ?? projects[0]) : undefined,
+        {
+          sectionNav: sectionNavFor(project, sections),
+          related: relatedOf(project.sourcePath),
+        },
       ),
     );
     sourceToOutput.push({
@@ -292,6 +500,43 @@ export async function buildSite(options: BuildOptions): Promise<BuildManifest> {
       outputPath: projectOutputPath(project.slug),
       kind: "project",
     });
+
+    // Sub-pages render inside their project's loop: the walk below a project is
+    // the only way a sub-page is loaded, so each one has exactly one project.
+    for (const page of subPages) {
+      if (page.projectSlug !== project.slug) continue;
+      const children = childrenOf(subPages, project.slug, page.segments);
+      const siblings = childrenOf(
+        subPages,
+        project.slug,
+        page.segments.slice(0, -1),
+      );
+      emit(
+        renderSubPage(page, await markup.render(page.body), {
+          project,
+          sectionNav: sectionNavFor(project, sections, page),
+          related: relatedOf(page.sourcePath),
+          adrCards:
+            page.layout === "decisions"
+              ? sortAdrs(children).map((child) => ({
+                  page: child,
+                  path: subPagePath(project.slug, child.segments),
+                  successor: successorOf(child, children),
+                }))
+              : undefined,
+          successor: successorOf(page, siblings),
+          catalog:
+            page.layout === "catalog" && snapshot?.snapshot !== undefined
+              ? { snapshot: snapshot.snapshot, appPaths }
+              : undefined,
+        }),
+      );
+      sourceToOutput.push({
+        sourcePath: page.sourcePath,
+        outputPath: subPageOutputPath(project.slug, page.segments),
+        kind: "subpage",
+      });
+    }
   }
 
   // W4 step 5 — the feed is written to the output and recorded in the manifest.
@@ -338,6 +583,7 @@ export async function buildSite(options: BuildOptions): Promise<BuildManifest> {
     pagesWritten: pages.map((page) => page.outputPath),
     sourceToOutput,
     startedAt: startedAt.toISOString(),
+    warnings,
   };
 
   // ---- Phase 4: write ----------------------------------------------------
@@ -396,17 +642,8 @@ async function writeOutput(options: WriteOutputOptions): Promise<void> {
     // a post body therefore resolves in the built output exactly as it does in
     // the source directory.
     for (const item of items) {
-      const pageDirectory = path.dirname(
-        path.join(
-          outputRoot,
-          item.kind === "post"
-            ? postOutputPath(item.slug)
-            : projectOutputPath(item.slug),
-        ),
-      );
       for (const asset of item.assets) {
-        const relative = path.relative(item.directory, asset);
-        const destination = path.join(pageDirectory, relative);
+        const destination = path.join(outputRoot, assetOutputPath(item, asset));
         await mkdir(path.dirname(destination), { recursive: true });
         await cp(path.join(repoRoot, asset), destination);
       }

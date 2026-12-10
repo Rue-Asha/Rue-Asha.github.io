@@ -1,0 +1,9 @@
+track: feature
+triage: "feature — new homelab section with sub-pages, build extension (nested project pages, verified, related), generated catalog, five app pages. Appetite: 3–4 sessions."
+base: main
+learnings:
+  - '**Fixer widening a detection regex (leak, secret or hostname scan)** → brief it with a false-positive corpus (hex commit SHAs, CSS values, versions, dates) and have it run the scan over the real data fields (catalog SHA), not only the real pages. (weil: the round-2 hostname-01 pattern matched commit SHAs, found by the round-3 reviewer at the round cap; the first guard ended on \b and let hex-prefixed hyphenated hostnames through, a scoped review caught it, so end a guard on the token class, not on \b) [2026-12-10 · homelab-showcase]'
+  - '**Mutation checks on tests that default to the repo root** → keep the output flag intact in the mutant and check `git status --short data/` afterwards, `git checkout --` any data file touched. (weil: an --out mutant made the sync tests overwrite the real data/homelab.json) [2026-12-10 · homelab-showcase]'
+gate0: 2026-12-09
+gate1: 2026-12-09
+gate2: 2026-12-10

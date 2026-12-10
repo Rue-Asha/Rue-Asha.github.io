@@ -7,7 +7,7 @@
  * than remembered.
  */
 
-import type { FieldError } from "./types.ts";
+import type { BuildWarning, FieldError } from "./types.ts";
 
 /**
  * Build a field error. Both `path` and `field` are required by BR4.3, so the
@@ -40,6 +40,23 @@ export function fieldError(
  */
 export function formatFieldError(error: FieldError): string {
   return `${error.path} [${error.field}] ${error.message}`;
+}
+
+/**
+ * Build a warning. Same shape and the same guards as {@link fieldError}: an
+ * author can only act on a warning that names the file and the field.
+ */
+export function fieldWarning(
+  path: string,
+  field: string,
+  message: string,
+): BuildWarning {
+  return fieldError(path, field, message);
+}
+
+/** Render one warning as a single line, marked so it never reads as an error. */
+export function formatWarning(warning: BuildWarning): string {
+  return `warning: ${warning.path} [${warning.field}] ${warning.message}`;
 }
 
 /**

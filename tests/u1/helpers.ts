@@ -81,6 +81,7 @@ export function aPost(overrides: Partial<Post> = {}): Post {
     // The two optional fields default to their absent form, so a test that is
     // not about tags or kickers reads as one post with neither.
     tags: [],
+    related: [],
     body: "Body text.",
     sourcePath: "content/posts/a-post/index.md",
     ...overrides,
@@ -98,6 +99,7 @@ export function aProject(overrides: Partial<Project> = {}): Project {
     tools: ["TypeScript"],
     repo: "https://github.com/Rue-Asha/a-project",
     featured: false,
+    related: [],
     body: "Body text.",
     sourcePath: "content/projects/a-project/index.md",
     ...overrides,
