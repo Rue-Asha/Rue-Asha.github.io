@@ -15,7 +15,7 @@ import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
-import { BuildFailedError, formatFieldError } from "./errors.ts";
+import { BuildFailedError, formatFieldError, formatWarning } from "./errors.ts";
 import {
   type BuildOptions,
   DEFAULT_OUTPUT_ROOT,
@@ -243,6 +243,7 @@ export async function runChecks(
       internalLinkResult: "not-run",
       failures,
       blocking: true,
+      warnings: [],
     };
   }
 
@@ -259,6 +260,7 @@ export async function runChecks(
     blocking:
       output.pageCoverageResult === "fail" ||
       output.internalLinkResult === "fail",
+    warnings: manifest.warnings,
   };
 }
 
@@ -274,6 +276,14 @@ export function formatCheckReport(report: CheckReport): string {
     lines.push("", `${String(report.failures.length)} failure(s):`);
     for (const failure of report.failures) {
       lines.push(`  [${failure.check}] ${failure.message}`);
+    }
+  }
+
+  // Warnings never block, so they are listed apart from the failures.
+  if (report.warnings.length > 0) {
+    lines.push("", `${String(report.warnings.length)} warning(s):`);
+    for (const warning of report.warnings) {
+      lines.push(`  ${formatWarning(warning)}`);
     }
   }
 

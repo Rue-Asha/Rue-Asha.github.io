@@ -273,6 +273,54 @@ function renderCode(
 }
 
 /**
+ * The class a column's alignment becomes, or none.
+ *
+ * markdown-it states alignment as `style="text-align:…"`, which the content
+ * security policy blocks (see the header). Left is the default direction, so it
+ * needs no class and gets none.
+ */
+function alignmentClass(token: Token): string | null {
+  const style = token.attrGet("style");
+  if (style === "text-align:right") return "num";
+  if (style === "text-align:center") return "center";
+  return null;
+}
+
+/** The plain text of an inline token: what a reader hears, without its markup. */
+function inlineText(token: Token): string {
+  return (token.children ?? [])
+    .map((child) =>
+      child.type === "softbreak" || child.type === "hardbreak"
+        ? " "
+        : child.content,
+    )
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** A table's accessible name: the heading nearest above it, or `Table` when no heading precedes it. */
+function tableLabel(tokens: Token[], index: number): string {
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (tokens[i]?.type !== "heading_open") continue;
+    const inline = tokens[i + 1];
+    const text = inline ? inlineText(inline) : "";
+    return text === "" ? "Table" : text;
+  }
+  return "Table";
+}
+
+/** The opening tag of a header or data cell, carrying its alignment as a class. */
+function renderCellOpen(tokens: Token[], index: number): string {
+  const token = tokens[index];
+  if (!token) return "";
+  const className = alignmentClass(token);
+  return className === null
+    ? `<${token.tag}>`
+    : `<${token.tag} class="${className}">`;
+}
+
+/**
  * One second-level heading in a rendered body, as the contents rail needs it.
  *
  * `html` is the heading's own inner markup, which this renderer escaped on the
@@ -383,6 +431,18 @@ export async function createMarkupRenderer(): Promise<MarkupRenderer> {
 
     return `<h2 id="${escapeHtml(headingId(inline.content, used))}">`;
   };
+
+  /**
+   * Wrap every table in a container that scrolls on its own, so a wide table
+   * moves inside the column instead of widening the page. The container is a
+   * named, focusable region, like a code block: a keyboard reader can only
+   * scroll what they can focus, and a region needs a name to be announced.
+   */
+  md.renderer.rules["table_open"] = (tokens, index) =>
+    `<div class="table-scroll" role="region" aria-label="${escapeHtml(tableLabel(tokens, index))}" tabindex="0">\n<table>\n`;
+  md.renderer.rules["table_close"] = () => "</table>\n</div>\n";
+  md.renderer.rules["th_open"] = renderCellOpen;
+  md.renderer.rules["td_open"] = renderCellOpen;
 
   return {
     async render(markdown: string): Promise<string> {

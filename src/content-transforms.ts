@@ -216,6 +216,114 @@ export function sortProjects<T extends SortableProject>(
   );
 }
 
+/** A `verified` or `syncedAt` date older than this many days warns (S5, S10). */
+export const STALE_AFTER_DAYS = 90;
+
+const MS_PER_DAY = 86_400_000;
+
+/** Whole days from `date` to `buildDate`, positive when `date` is earlier. */
+export function ageInDays(date: string, buildDate: string): number {
+  const from = parseIsoDate(date);
+  const to = parseIsoDate(buildDate);
+  if (!from || !to) {
+    throw new Error(
+      `ageInDays received "${from ? buildDate : date}", which is not a strict YYYY-MM-DD date. ` +
+        "Dates are validated before they are aged (S5).",
+    );
+  }
+  return (
+    (Date.UTC(to.year, to.month - 1, to.day) -
+      Date.UTC(from.year, from.month - 1, from.day)) /
+    MS_PER_DAY
+  );
+}
+
+/**
+ * Read an authored `verified` date (S5).
+ *
+ * Absent is fine and means no row and no warning. Anything else is a strict
+ * `YYYY-MM-DD` date that is not after the build date, or a `reason`. `warning`
+ * is set when the date is more than {@link STALE_AFTER_DAYS} before the build
+ * date: a stale page still builds.
+ */
+export function deriveVerified(
+  raw: unknown,
+  buildDate: string,
+):
+  | { ok: true; date?: string; warning?: string }
+  | { ok: false; reason: string } {
+  if (raw === undefined) return { ok: true };
+
+  const date = typeof raw === "string" ? raw.trim() : undefined;
+  if (date === undefined || !parseIsoDate(date)) {
+    return {
+      ok: false,
+      reason:
+        "must be an ISO calendar date written as YYYY-MM-DD and nothing else, " +
+        `for example 2026-12-01. Found ${JSON.stringify(raw)}`,
+    };
+  }
+
+  const age = ageInDays(date, buildDate);
+  if (age < 0) {
+    return {
+      ok: false,
+      reason: `must not be after the build date (${buildDate}). Found "${date}"`,
+    };
+  }
+  if (age > STALE_AFTER_DAYS) {
+    return {
+      ok: true,
+      date,
+      warning:
+        `was last verified ${String(age)} days before this build (${date}). ` +
+        `Re-check the page and bump verified; pages go stale after ${String(STALE_AFTER_DAYS)} days.`,
+    };
+  }
+  return { ok: true, date };
+}
+
+/** The minimum shape `sortSiblings` needs. */
+export interface SortableSibling {
+  readonly slug: string;
+  readonly order?: number;
+}
+
+/** The minimum shape `sortAdrs` needs. */
+export interface SortableAdr extends SortableSibling {
+  readonly date?: string;
+}
+
+/** Ascending, with an absent value after every present one. */
+function compareOptional<T extends number | string>(
+  a: T | undefined,
+  b: T | undefined,
+): number {
+  if (a === b) return 0;
+  if (a === undefined) return 1;
+  if (b === undefined) return -1;
+  return a < b ? -1 : 1;
+}
+
+/** Order sub-pages by `order` ascending, unordered after ordered, ties by slug (S2). */
+export function sortSiblings<T extends SortableSibling>(
+  items: readonly T[],
+): T[] {
+  return [...items].sort(
+    (a, b) => compareOptional(a.order, b.order) || a.slug.localeCompare(b.slug),
+  );
+}
+
+/** Order ADR pages by `order`, unordered last, then `date` ascending, then slug (S4). */
+export function sortAdrs<T extends SortableAdr>(items: readonly T[]): T[] {
+  return [...items].sort(
+    (a, b) =>
+      compareOptional(a.order, b.order) ||
+      compareOptional(a.date, b.date) ||
+      a.slug.localeCompare(b.slug),
+  );
+}
+
 /**
  * Turn an output-relative file path into the site path a reader sees.
  *

@@ -2,6 +2,10 @@
 title: Getting into my homelab from anywhere
 summary: Why I use Tailscale to reach my self-hosted services, how it differs from a commercial VPN provider, and what I learned about how VPNs actually work.
 date: 2026-10-19
+related:
+  - /projects/homelab/security/
+  - /projects/homelab/architecture/
+  - /projects/homelab/decisions/tailscale-https/
 ---
 
 Here we go once again,

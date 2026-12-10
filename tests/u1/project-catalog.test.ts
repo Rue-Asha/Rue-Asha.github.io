@@ -17,6 +17,7 @@ function aFile(
     directory: `content/projects/${slug}`,
     kind: "project",
     slug,
+    segments: [slug],
     frontMatter,
     body: "Body text.",
     isDraft: false,

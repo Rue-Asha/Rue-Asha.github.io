@@ -1,0 +1,22 @@
+{
+  "source": {
+    "repo": "Rue-Asha/Homelab-Managment",
+    "url": "https://github.com/Rue-Asha/Homelab-Managment",
+    "sha": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "syncedAt": "2026-06-24",
+  "services": [
+    {
+      "name": "Life Manager",
+      "category": "app",
+      "purpose": "Weekly-sprint planning with one backlog and a Today view.",
+      "repo": "https://github.com/Rue-Asha/Life-Manager",
+      "version": "v1.2.3"
+    },
+    {
+      "name": "Pi-hole",
+      "category": "network",
+      "purpose": "DNS filtering and name resolution for the home network."
+    }
+  ]
+}

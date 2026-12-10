@@ -1,0 +1,44 @@
+{
+  "source": {
+    "repo": "Rue-Asha/Harbor",
+    "url": "https://github.com/Rue-Asha/Harbor",
+    "sha": "89abcdef0123456789abcdef0123456789abcdef"
+  },
+  "syncedAt": "2026-09-20",
+  "services": [
+    {
+      "name": "Lantern",
+      "category": "app",
+      "purpose": "Weekly planner with one backlog and a Today view.",
+      "repo": "https://github.com/Rue-Asha/Lantern",
+      "version": "v2.4.1"
+    },
+    {
+      "name": "Ledger",
+      "category": "app",
+      "purpose": "Household accounts with monthly summaries.",
+      "repo": "https://github.com/Rue-Asha/Ledger",
+      "version": "v0.9.0"
+    },
+    {
+      "name": "Gateway",
+      "category": "network",
+      "purpose": "Subnet router into the private overlay network."
+    },
+    {
+      "name": "Resolver",
+      "category": "network",
+      "purpose": "Name resolution and ad filtering for the home network."
+    },
+    {
+      "name": "Build runner",
+      "category": "delivery",
+      "purpose": "Runs the checks for every pull request."
+    },
+    {
+      "name": "Deploy runner",
+      "category": "delivery",
+      "purpose": "Applies infrastructure and app changes behind an approval."
+    }
+  ]
+}

@@ -640,6 +640,32 @@ a.row:hover .row__go {
   color: var(--fg);
 }
 
+/**
+ * A strip that scrolls sideways inside itself: the section nav on a phone, a
+ * table wider than its column. It shows that it does — a soft `--line-2` edge
+ * on the side that has more to show, hidden by panel-coloured covers that
+ * scroll with the content once that side is reached. No script, no motion.
+ * `contain` keeps a swipe that reaches the end from becoming a page gesture.
+ */
+.secnav__list,
+.prose .table-scroll,
+.project > .table-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+  background:
+    linear-gradient(to right, var(--panel) 30%, transparent) left / 2rem 100%
+      no-repeat local,
+    linear-gradient(to left, var(--panel) 30%, transparent) right / 2rem 100%
+      no-repeat local,
+    linear-gradient(to right, var(--line-2), transparent) left / 0.5rem 100%
+      no-repeat scroll,
+    linear-gradient(to left, var(--line-2), transparent) right / 0.5rem 100%
+      no-repeat scroll,
+    var(--panel);
+}
+
 /* The section heading used between panels. */
 .sect {
   display: flex;
@@ -738,6 +764,12 @@ a.row:hover .row__go {
   scroll-margin-top: 6rem;
 }
 
+/* A body that opens on a section — a decision record does — starts level with
+   the rail beside it instead of a heading's worth of space below it. */
+.prose > h2:first-child {
+  margin-block-start: 0;
+}
+
 /* A section mark, drawn rather than numbered — there is no counter to keep in
    step with the contents rail. */
 .prose h2::before {
@@ -807,10 +839,29 @@ a.row:hover .row__go {
   border: 1px solid var(--line);
   padding: 0.1em 0.35em;
   color: var(--signal);
+  /* A chip that wraps keeps its border and padding on both halves instead of
+     ending in an open edge at the line end. */
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 .prose img {
   border: 1px solid var(--line);
+  background: var(--panel);
+  transition: border-color var(--fast) var(--ease);
+}
+
+/* A diagram is written as an image linking to its own file, so it can be
+   opened at full size. The underline every prose link carries would sit under
+   the image's own border as a second rule, so the image's border is the link's
+   affordance instead. */
+.prose a:has(> img:only-child) {
+  display: block;
+  border-block-end: 0;
+}
+
+.prose a:hover > img {
+  border-color: var(--line-2);
 }
 
 .prose hr {
@@ -831,6 +882,9 @@ a.row:hover .row__go {
   border: 1px solid var(--line);
   padding: 1rem 1.15rem;
   overflow-x: auto;
+  /* The table containers' reason (below): without it the longest line is the
+     column's minimum, and a code block in a list widened the page on a phone. */
+  contain: inline-size;
   font-family: var(--mono);
   font-size: var(--t-sm);
   line-height: 1.65;
@@ -855,6 +909,97 @@ a.row:hover .row__go {
 
 .tok-keyword {
   color: var(--code-keyword);
+}
+
+/**
+ * Tables — the prose tables and the homelab's service catalog, drawn as the
+ * same instrument as the listing rows: a panel-2 head of mono labels over rows
+ * ruled by `--line`.
+ *
+ * A table scrolls inside its container rather than reflowing, for the code
+ * block's reason: a row squeezed to one word per line stops being a row. The
+ * page itself never gets wider than the viewport, and the renderer marks the
+ * alignment as classes because the policy drops inline `text-align`.
+ *
+ * `overflow-wrap: normal` undoes the prose column's `anywhere` inside a table.
+ * Left on, it lets the table shrink every column to a letter or two, so a
+ * header like "Proxmox" broke as "Proxm / ox" at full width rather than the
+ * table scrolling.
+ *
+ * The container scrolls as every sideways strip here does (§ 6).
+ * `contain: inline-size` is what keeps the scrolling inside. Without it the
+ * table's full width is still the container's minimum, and a single-column
+ * grid track grows to it — the container scrolls nothing and the page does.
+ */
+.prose .table-scroll,
+.project > .table-scroll {
+  contain: inline-size;
+  border: 1px solid var(--line);
+}
+
+.prose table,
+.catalog {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-base);
+  line-height: 1.5;
+  overflow-wrap: normal;
+}
+
+/* The head's tint is `--line` let through rather than `--panel-2` laid over:
+   the two match on white, and only the first lets the scroll edge show. */
+.prose th,
+.catalog thead th {
+  padding: 0.55rem 0.9rem;
+  border-block-end: 1px solid var(--line);
+  background: color-mix(in srgb, var(--line) 28%, transparent);
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: start;
+  white-space: nowrap;
+  color: var(--fg-2);
+}
+
+.prose td,
+.catalog td,
+.catalog tbody th {
+  padding: 0.7rem 0.9rem;
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+  color: var(--fg-2);
+}
+
+/* The container draws the outer edge, so the last row needs no rule of its own. */
+.prose tbody tr:last-child > *,
+.catalog tbody tr:last-child > * {
+  border-block-end: 0;
+}
+
+/* The first column names the row in every table this site has. */
+.prose td:first-child {
+  color: var(--fg);
+}
+
+/* A column of sentences keeps a readable measure on a phone and the table
+   scrolls, rather than the sentence standing one or two words to a line. The
+   row's name and the figures keep their own width. The catalog's third column
+   is its one column of sentences. */
+.prose td:not(:first-child, .num, .center),
+.catalog td:nth-child(3) {
+  min-width: 11rem;
+}
+
+.prose .num {
+  text-align: right;
+  font-family: var(--mono);
+}
+
+.prose .center {
+  text-align: center;
 }
 
 /* =========================================================================
@@ -1667,6 +1812,7 @@ main {
   font-weight: 600;
   line-height: 1.02;
   letter-spacing: -0.04em;
+  text-wrap: balance;
 }
 
 .project__summary {
@@ -1721,6 +1867,400 @@ main {
   padding: 0;
   justify-items: start;
   font-size: var(--t-sm);
+}
+
+/* ---- Project sections: nav, contents, decision records, catalog ---------- */
+
+/**
+ * The section nav of a project with sub-pages: one bordered strip of mono
+ * labels, set like the main navigation. It stays one row and scrolls inside
+ * itself on a phone (§ 6) rather than wrapping into a second row of tabs.
+ */
+.secnav {
+  margin-block-start: clamp(0.75rem, 1.5vw, 1.25rem);
+}
+
+.secnav__list {
+  display: flex;
+  flex-wrap: nowrap;
+  width: fit-content;
+  max-width: 100%;
+  list-style: none;
+  padding: 0;
+  border: 1px solid var(--line);
+}
+
+.secnav__list > li {
+  flex: none;
+}
+
+.secnav__list > li + li {
+  border-inline-start: 1px solid var(--line);
+}
+
+/* 0.85rem above and below an 11px label is 44px, the touch floor, at every
+   width — a tab strip is the one control here a thumb aims at directly. */
+.secnav__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0.85rem 1rem;
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--fg-3);
+  transition:
+    color var(--fast) var(--ease),
+    background-color var(--fast) var(--ease);
+}
+
+/* Inside, not outside: the list is a scroll container, and a scroll container
+   clips whatever is drawn past its edge — the ring's top and bottom included. */
+.secnav__link:focus-visible {
+  outline-offset: -2px;
+}
+
+/* `aria-current` is "page" on a section's own page and "true" on a decision
+   record inside Decisions; both mean "you are in this section". The bar is a
+   shape and the weight a second one, so the marking survives without hue.
+
+   On a phone the current entry can sit past the strip's edge. A browser that
+   knows `scroll-initial-target` scrolls the strip to it on load, centred, so a
+   cut-off neighbour shows on each side that has more; one that does not starts
+   at Overview, as the markup reads. */
+.secnav__link[aria-current] {
+  color: var(--fg);
+  font-weight: 600;
+  scroll-initial-target: nearest;
+  scroll-snap-align: center;
+}
+
+.secnav__link[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: 2px;
+  background: var(--signal);
+}
+
+/**
+ * A sub-page's contents rail, under its Details rail in the third column.
+ *
+ * The prose spans both rows so that only the Details panel sizes the first
+ * one; the contents panel then starts right under it rather than under the
+ * end of the text, at the gap two neighbouring panels keep elsewhere. The
+ * markup puts the rail after the prose, which is also where it is read.
+ */
+.project__body:has(> .toc) {
+  grid-template-rows: auto 1fr;
+  row-gap: clamp(0.75rem, 1.5vw, 1.25rem);
+}
+
+.project__body:has(> .toc) > .prose {
+  grid-row: 1 / span 2;
+}
+
+.project__body > .toc {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+/* A sub-page with no Details rail puts its contents rail at the top. */
+.project__body > .prose:first-child ~ .toc {
+  grid-row: 1;
+}
+
+/**
+ * The Decisions index: one row per record, drawn as the listing rows on Home
+ * are — title and summary leading, status and date in the narrow mono columns,
+ * the whole row one hit area through the title link's overlay.
+ *
+ * A superseded record says so in words, draws its status dot hollow rather
+ * than filled, and drops its title a step in weight and colour, so it reads as
+ * replaced at a glance with the hue removed.
+ */
+.adr-list {
+  list-style: none;
+  padding: 0;
+  margin-block-start: clamp(1.5rem, 3.5vw, 3rem);
+  border-block-start: 1px solid var(--line);
+}
+
+.adr-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.5rem 6.5rem;
+  gap: 0.3rem 1rem;
+  align-items: start;
+  padding: 1.05rem 0.9rem;
+  border-block-end: 1px solid var(--line);
+  transition: background-color var(--fast) var(--ease);
+}
+
+.adr-card::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 2px;
+  background: var(--signal);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform var(--fast) var(--ease);
+}
+
+.adr-card:has(.adr-card__title a:focus-visible) {
+  background: var(--panel-2);
+}
+
+.adr-card:has(.adr-card__title a:focus-visible)::before {
+  transform: scaleY(1);
+}
+
+.adr-card__title {
+  grid-column: 1;
+  grid-row: 1;
+  font-size: var(--t-lg);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  color: var(--fg);
+}
+
+.adr-card__title a {
+  transition: color var(--fast) var(--ease);
+}
+
+.adr-card__title a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.adr-card__summary {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: var(--t-base);
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--fg-2);
+}
+
+/* The status, date and successor share one paragraph in the markup; letting
+   it go lets each take its own column. */
+.adr-card__meta {
+  display: contents;
+}
+
+.adr-card__status,
+.adr-card__date {
+  grid-row: 1;
+  padding-block-start: 0.3rem;
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.adr-card__status {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--fg-2);
+}
+
+/* Home's status dot, filled for a decision in force. */
+.adr-card__status::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent);
+}
+
+.adr-card__status--superseded {
+  color: var(--fg-3);
+}
+
+.adr-card__status--superseded::before {
+  background: transparent;
+  box-shadow:
+    inset 0 0 0 1px var(--fg-3),
+    0 0 0 3px color-mix(in srgb, var(--fg-3) 12%, transparent);
+}
+
+.adr-card__date {
+  grid-column: 3;
+  color: var(--fg-3);
+}
+
+.adr-card:has(.adr-card__status--superseded) .adr-card__title {
+  font-weight: 500;
+  color: var(--fg-2);
+}
+
+/* Raised over the title's overlay, so the successor stays its own link. */
+.adr-card__successor {
+  grid-column: 1;
+  grid-row: 3;
+  justify-self: start;
+  position: relative;
+  z-index: 1;
+  margin-block-start: 0.3rem;
+  font-size: var(--t-base);
+  color: var(--fg-2);
+  border-block-end: 1px solid var(--line-2);
+  transition:
+    color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease);
+}
+
+/**
+ * The service catalog. It shares the prose tables' head, rules and padding
+ * (§ 7) and adds the listing rows' column voices: the service name leads, the
+ * category is a mono label, the version a mono figure.
+ *
+ * The columns are addressed by position because the renderer fixes them —
+ * Service, Category, Purpose, Version, Repo.
+ */
+.catalog__source {
+  margin-block-start: clamp(1.5rem, 3.5vw, 3rem);
+  font-size: var(--t-base);
+  color: var(--fg-2);
+}
+
+/* A link inside a sentence stays inline: the phone target floor would stand it
+   44px tall and leave its rule floating under the next line. */
+.catalog__source .lnk {
+  display: inline;
+}
+
+.catalog__source time {
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+}
+
+.catalog__source + .table-scroll {
+  margin-block-start: 0.75rem;
+}
+
+.catalog tbody th {
+  min-width: 9rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.catalog td:nth-child(2) {
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding-block-start: 0.95rem;
+}
+
+.catalog td:nth-child(4),
+.catalog td:nth-child(5) {
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+  white-space: nowrap;
+}
+
+/* Network and delivery guests have no version pin and no repository of their
+   own; a dash says "none" where an empty cell reads as "failed to load". */
+.catalog td:empty::after {
+  content: "—";
+  color: var(--fg-3);
+}
+
+/* An app page's "Runs on" link lands on its row: clear of the sticky header,
+   and marked with the listing rows' signal edge. */
+.catalog tr {
+  scroll-margin-top: 6rem;
+}
+
+.catalog tr:target > * {
+  background: var(--panel-2);
+}
+
+.catalog tr:target > :first-child {
+  box-shadow: inset 2px 0 0 var(--signal);
+}
+
+/* ---- Related ------------------------------------------------------------ */
+
+/**
+ * The pages a project, sub-page or post points on to, as a panel above the
+ * neighbour rail it sits with: a panel-2 head over a list of standalone links,
+ * which carry the rule-at-rest every link outside prose carries.
+ */
+.related {
+  margin-block-start: var(--gap);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.related > h2 {
+  padding: 0.6rem 0.9rem;
+  border-block-end: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--fg-2);
+}
+
+.related__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  list-style: none;
+  padding: 0.6rem 0.9rem;
+}
+
+.related__list > li {
+  padding-block: 0.3rem;
+}
+
+.related + .nextnav {
+  margin-block-start: clamp(0.75rem, 1.5vw, 1.25rem);
+}
+
+/* A press tints the tab and the record row on any input, so a finger gets
+   the answer a pointer gets from hovering. */
+.secnav__link:active,
+.adr-card:has(.adr-card__title a:active) {
+  background: var(--panel-2);
+}
+
+/* Hover only where there is a pointer to hover with: on a touch screen the
+   first tap applies `:hover` and leaves it standing after the finger lifts. */
+@media (hover: hover) and (pointer: fine) {
+  .secnav__link:hover {
+    color: var(--fg);
+    background: var(--panel-2);
+  }
+
+  .adr-card:has(.adr-card__title a:hover) {
+    background: var(--panel-2);
+  }
+
+  .adr-card:has(.adr-card__title a:hover)::before {
+    transform: scaleY(1);
+  }
+
+  .adr-card__title a:hover {
+    color: var(--signal);
+  }
+
+  .adr-card__successor:hover {
+    color: var(--signal);
+    border-block-end-color: var(--signal);
+  }
 }
 
 /* ---- About -------------------------------------------------------------- */
@@ -1863,6 +2403,21 @@ main {
     grid-template-columns: 6.25rem minmax(0, 1fr);
     gap: 1rem;
   }
+
+  /* A sub-page's contents rail leaves with the column it sat in: the post's
+     drops at 68rem, but below this width a sub-page has nothing beside its
+     text to put it in, and under the text it would list what was just read. */
+  .project__body:has(> .toc) {
+    row-gap: clamp(1.5rem, 4vw, 3.5rem);
+  }
+
+  .project__body:has(> .toc) > .prose {
+    grid-row: auto;
+  }
+
+  .project__body > .toc {
+    display: none;
+  }
 }
 
 @media (max-width: 68rem) {
@@ -1882,9 +2437,11 @@ main {
     grid-template-columns: 1fr;
   }
 
+  /* Project rows keep their five columns down to the stacked layout: they have
+     no tag cell to move under the title, so four columns pushed the type into
+     the year's 3.5rem and the arrow onto a line of its own. */
   .row--post,
-  .row--post-plain,
-  .row--project {
+  .row--post-plain {
     grid-template-columns: 6.5rem minmax(0, 1fr) 3.5rem 1.5rem;
   }
 
@@ -1944,6 +2501,36 @@ main {
   .row__tags {
     grid-column: 1 / -1;
   }
+
+  /* The decision rows contract the same way: status and date take the top
+     line, and the title, summary and successor stack under them. */
+  .adr-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .adr-card__status {
+    grid-column: 1;
+  }
+
+  .adr-card__date {
+    grid-column: 2;
+  }
+
+  .adr-card__title {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .adr-card__summary {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .adr-card__successor {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
 }
 
 @media (max-width: 40rem) {
@@ -1971,6 +2558,36 @@ main {
 
   .meta__cell:last-child {
     border-block-end: 0;
+  }
+
+  /* The target floor stands these links 44px tall, and a rule drawn as the
+     box's bottom border would float a line's height under the text — between
+     two Related links it reads as a divider, above a record's own rule as a
+     second one. Underlined instead, the rule stays at the text. */
+  .related__list .lnk,
+  .adr-card__successor {
+    border-block-end: 0;
+    text-decoration: underline 1px var(--line-2);
+    text-underline-offset: 0.3em;
+  }
+
+  /* A diagram shrunk to a phone's width keeps its shape and loses its labels,
+     so the one thing it can still do is say that a tap opens it at full size.
+     The words are for the eye; the image's own text is the link's name. */
+  .prose a:has(> img:only-child)::after {
+    content: "Open full size ↗";
+    content: "Open full size ↗" / "";
+    display: block;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--line);
+    border-block-start: 0;
+    background: var(--panel-2);
+    font-family: var(--mono);
+    font-size: var(--t-xs);
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fg-2);
   }
 }
 

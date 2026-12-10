@@ -1,159 +1,125 @@
 ---
 name: Homelab
-summary: A Proxmox homelab where nothing is set up by hand — Terraform provisions the guests, Ansible configures them.
+summary: One Proxmox host at home runs five of my web apps, each in its own container, declared in Terraform, configured by Ansible and deployed by merging to main.
 year: 2026
 type: Infrastructure automation
 tools:
   - Proxmox VE
   - Terraform
   - Ansible
-  - LXC
-  - systemd
   - GitHub Actions
+  - Tailscale
+  - nginx
 repo: https://github.com/Rue-Asha/Homelab-Managment
 featured: true
+verified: 2026-12-09
+related:
+  - /writing/tailscale-subnet-router/
+  - /writing/my-own-ai-workflow/
 ---
 
-A Proxmox host running a handful of small machines, each doing one thing. The
-rule the repository exists to enforce is that nothing is set up by hand: every
-service gets its own lightweight LXC, and a playbook is the only way in.
+I built five small web apps for myself, and they needed somewhere to run. I
+wanted them at home rather than in the cloud, reachable from my phone but not
+from the internet, and I am the only person who will ever operate them. With
+nobody to review a change or notice a skipped step, the setup has to do that
+itself.
 
-## One service, one container, two repositories
+That led to a handful of decisions, each recorded with the options I turned
+down under [Decisions](/projects/homelab/decisions/): one LXC container per
+app on a single Proxmox host, Terraform for the guests and Ansible for
+everything inside them, two self-hosted runners that keep checking apart from
+deploying, Terraform applies only after I approve them, and app releases that
+reach production through a pull request that merges itself once its checks
+pass.
 
-Application services follow an app-per-LXC, two-repo model. The homelab
-repository configures the host and installs the runtime; the application's own
-code lives in its own repository and is checked out and built on the host at a
-pinned git tag. There is no Docker and no CI in the deploy path — `systemd`
-supervises the process, and a deploy is a playbook run from my machine.
+## Results
 
-One service is deployed this way today: Life-Manager, a weekly-sprint todo app,
-in its own container behind nginx as a host-level reverse proxy. Everything
-that ran before was torn down together — the two earlier apps,
-Life-Managment-Dashboard and Party-Games, and the network pieces, Pi-hole for
-DNS filtering and Tailscale as a subnet router into the LAN — so that each can
-come back one at a time in the shape I want, rather than being reshaped in
-place. With Terraform owning the guests that was a single targeted destroy. The
-cost is plain: until Pi-hole and Tailscale return, the LAN has no DNS filtering
-and there is no way in from outside it.
+- **84 runs of the deploy workflow** since continuous deployment started on
+  2026-10-04, 71 of them green; a green run takes 125 s at the median
+  (measured 2026-12-09).
+- **17.6 minutes from release tag to running app**, the median over 32 app
+  releases from pushing the tag to the finished deploy. Of that, the deploy
+  after the pin merge takes a median 133 s; the rest is the release workflow
+  and the checks on the pin pull request (measured 2026-12-09).
+- **1 rollback in 84 runs, and that one was a test.** Every app deploy ends
+  with a smoke check that rolls back to the previous release when it fails. It
+  fired once, on a deliberately broken deploy on 2026-10-04; no run rolled back
+  unplanned (measured 2026-12-09).
+- **Creative-Archive pull-request checks down from 15.4 to 7.5 minutes**
+  (median) after a CI test overhaul. These are early numbers: 7 runs on 5 pull
+  requests in one afternoon, 2 of the runs red, and the full end-to-end suite
+  now runs nightly instead, so before and after don't cover the same tests. The
+  [Delivery](/projects/homelab/delivery/) page has the rest
+  (measured 2026-12-09).
 
-## Terraform provisions, Ansible configures
+## How it fits together
 
-Two peer layers in one repository, with a boundary written down rather than
-assumed. Terraform declares anything the Proxmox API owns — whether a guest
-exists, its vmid and hostname, CPU, memory, disk, its network interface and IP,
-and the SSH key seeded at creation. Ansible declares everything inside a guest:
-users, sudo, SSH hardening, packages, runtimes, services, application releases.
+[![Container view of the homelab. On one Proxmox host: a check runner that runs pull-request checks for GitHub; a deploy runner that applies Terraform after my approval and deploys the app guests with Ansible over SSH; five app guests, each with nginx, a Node app and SQLite; the Tailscale router, which proxies HTTPS from my devices to each app's nginx; and Pi-hole for DNS.](c4-container.svg)](c4-container.svg)
 
-Terraform `provisioner`, `remote-exec` and `local-exec` blocks are banned. They
-are one-shot, not idempotent, and invisible to `plan`; configuration after boot
-is always an Ansible run.
+A change to the homelab starts as a pull request. The check runner runs its
+checks; it executes code from pull requests, so it holds no credentials and
+its firewall keeps it away from the guests and the Proxmox host. A ruleset
+blocks the merge until every required check is green, and it has no bypass,
+for me included.
 
-The provisioning layer used to be Ansible too, and replacing it was about state
-rather than taste. With no state file there was no desired-state model, and it
-showed in three places: changing the memory of an existing container silently
-did nothing, because the create task was gated on the container not existing
-yet; nothing implemented teardown, so removing a host from the inventory left it
-running forever; and every role reimplemented its own "does this exist, is there
-free space" preflight, which a state file gives for free.
+The merge starts the deploy workflow on the deploy runner, which holds the
+credentials and only ever runs code that is already on `main`. When the change
+touches Terraform it plans, waits for my approval and applies exactly that
+plan; then it runs the Ansible playbooks of the services the change affects.
+Every app playbook ends with a smoke check and rolls back to the previous
+release if the check fails.
 
-## An agent works on it, behind gates
+App releases take the same road. Tagging a release in an app repository opens
+a pull request in the homelab repository that moves the app's pinned version,
+and it merges itself once its checks are green. That merge is the deploy.
 
-Most changes to this repository are made with Claude Code, and the rules that
-matter most — lint before committing, never apply Terraform or run a playbook
-against real hosts without asking — used to exist only as prose in its
-instructions file. The model followed them most of the time, which is not the
-same thing as by construction. An earlier commit hook had been written and
-never wired into anything, so for weeks the only thing enforcing those rules was
-the model's attention.
+I reach the apps from my phone or laptop over Tailscale. The subnet router
+publishes each app under an HTTPS name, and nginx on every app guest turns away
+requests that do not come through the router.
 
-They are hooks now. One script runs whichever checks apply to what changed —
-formatting, validation, tflint and checkov on the Terraform side, ansible-lint
-and a syntax check on the Ansible side — and a git pre-commit hook runs it
-before every commit, mine as well as the agent's. A failure blocks the commit
-and hands the output back to the agent, which fixes the problem and tries again
-without me in the loop. The agent is also stopped from passing `--no-verify` to
-step around it. A second
-gate stops on anything that would change a real machine, a Terraform apply or a
-playbook run without `--check`, and asks me first. It is the same idea as
-`flow`, my development workflow: whatever a machine can
-check should not need my approval, and what it cannot check should not happen
-without it.
+## Stack
 
-That second gate asks rather than proves, and that is the trade-off. The
-stronger version would only allow an apply from a saved plan newer than every
-Terraform change, turning my click into evidence. I built the smaller one first
-because it changes nothing about how an apply is run. Its matching is
-deliberately loose: a commit message that merely mentions an apply prompts
-once, which is the right way round for a gate whose miss costs a container.
+| Tool | Purpose |
+| --- | --- |
+| Proxmox VE | The one host. Every service runs in its own LXC container on it. |
+| Terraform | Declares what the Proxmox API owns: which guests exist, their size and their network. |
+| Ansible | Configures everything inside a guest and rolls out app releases; secrets stay encrypted with Ansible Vault. |
+| GitHub Actions | Pull-request checks on a runner with no credentials, deploys on a runner that holds them, both in the home network. |
+| Rue-Asha/ci | Reusable workflows: the security baseline every repository calls, and the version bump a release triggers. |
+| nginx and systemd | Reverse proxy and process supervisor on each app guest, in place of Docker. |
+| Node.js and SQLite | Runtime and storage of the five SvelteKit apps, one database file per app, backed up every night. |
+| Tailscale | Reaching the apps from my devices with HTTPS names, without opening anything on the home router. |
+| Pi-hole | DNS filtering for the home network. |
 
-What it does not cover yet is the other end. A deploy still counts as done when
-the playbook exits cleanly, not when the service answers on its port.
+## Read more
 
-## CI is the one that decides
+- [Architecture](/projects/homelab/architecture/): goals, constraints, the
+  context, the deployment view and the risks I know about.
+- [Delivery](/projects/homelab/delivery/): how a change travels from a pull
+  request to a running app, and the numbers behind it.
+- [Security](/projects/homelab/security/): the shared security baseline,
+  rulesets, runner isolation, secrets and network access.
+- [Decisions](/projects/homelab/decisions/): the decisions behind the setup,
+  each with its context, the options and the consequences.
+- [Catalog](/projects/homelab/catalog/): every guest the homelab runs and the
+  version each app is pinned to, from a snapshot of the repository.
 
-The gates had a hole I had stopped seeing: all of them ran inside the agent's
-harness. The commit gate used to fire on the agent's commits and nothing else —
-not mine from the terminal, not an edit made on GitHub, not a Dependabot pull
-request — and where it did fire, the agent was grading its own work. So `main`
-now gets its verdict from somewhere else. A GitHub Actions workflow runs on
-every pull request and every push to `main`, on a fresh runner, and a ruleset
-refuses the merge unless it is green.
+## Evidence
 
-The workflow owns no list of checks. It installs pinned tool versions and runs
-the same script the commit hook runs, over the whole repository, so a new check
-goes into the script and the hook and CI cannot drift apart. What the runner had
-to be told is what my workstation has and it does not: a vault password file
-and the SSH public key Terraform seeds into guests. Both are placeholders set
-through the environment. I only found the second by running the job locally
-against an empty home directory before pushing it — tflint evaluates locals,
-and one of them reads a key file from the home directory.
+These pages are written from the public repositories below, read on the date
+shown under Verified. The numbers were measured once from the GitHub API; the
+Delivery page names the method for each.
 
-It is CI and not CD, on purpose. The runner sits on GitHub's network and cannot
-reach the LAN, the Terraform state lives on my machine, and no secret is
-configured anywhere. Nothing in the workflow could change a container even if
-it tried.
-
-That made the commit gate a different thing. With CI as the authority, the
-agent-only hook was no longer needed for correctness, but it still saved a
-push-and-wait round trip per mistake, so it moved into git, where it serves both
-of us. The ruleset has no bypass, and that includes me: my own fixes go through
-a pull request too. It costs a minute on a hotfix, and that is the point — an
-exemption for the owner would reopen exactly the gap this closed.
-
-The other half is shared. Workflow linting, a secret scan over the full history,
-and a review of newly added dependencies against known advisories live in one
-reusable workflow in a separate public repository,
-[Rue-Asha/ci](https://github.com/Rue-Asha/ci). This repository and this site
-both call it pinned to a commit SHA, and Life-Manager will be the third; writing
-the controls once is cheaper than keeping three copies honest. Its job names are
-part of its interface, because a ruleset can only require a check by its exact
-name. Getting it green surfaced two things I would not have guessed: the two
-workflow linters disagree about GitHub's newer syntax for calling a workflow in
-the same repository, and dependency review cannot run at all until the
-repository's dependency graph is switched on — which, on both repositories, it
-was not.
-
-## Small things that keep it usable
-
-The `NN_` prefix on each playbook category encodes the order a fresh host moves
-through them — base configuration before services. `01_PROVISIONING` is gone
-entirely; that step is now `terraform apply`.
-
-Everything runs from the repository root. `.envrc` exports `ANSIBLE_CONFIG`
-pointing at `ansible/ansible.cfg`, so Ansible finds its config without anyone
-changing directory.
-
-```sh
-direnv allow
-terraform -chdir=terraform/environments/homelab apply
-ansible-playbook ansible/playbooks/03_SERVICES/life-manager.yml -l life-manager01
-```
-
-The host catalogue lives in `hosts.auto.tfvars` and is rendered into the Ansible
-inventory, so the two layers read the same list of machines instead of keeping
-one each. The original plan was the `cloud.terraform` inventory plugin reading
-Terraform state directly, but its latest release cannot parse an inventory on
-current ansible-core at all. Writing the inventory as a plain file turned out
-better anyway: no extra collection, no dependency on readable state, and the
-inventory change shows up in the same diff as the catalogue change that caused
-it.
+- [Rue-Asha/Homelab-Managment](https://github.com/Rue-Asha/Homelab-Managment):
+  the Terraform and Ansible for all of the above.
+- [Rue-Asha/ci](https://github.com/Rue-Asha/ci): the shared security baseline
+  and the release version bump.
+- [deploy.yml](https://github.com/Rue-Asha/Homelab-Managment/blob/main/.github/workflows/deploy.yml):
+  a merge to `main` planned, approved, applied and deployed.
+- [ci.yml](https://github.com/Rue-Asha/Homelab-Managment/blob/main/.github/workflows/ci.yml):
+  the merge verdict, run on the check runner.
+- [proof.sh](https://github.com/Rue-Asha/Homelab-Managment/blob/main/scripts/proof.sh):
+  every check, shared by the pre-commit hook and CI.
+- [security-baseline.yml](https://github.com/Rue-Asha/ci/blob/main/.github/workflows/security-baseline.yml)
+  and [bump-pin.yml](https://github.com/Rue-Asha/ci/blob/main/.github/workflows/bump-pin.yml):
+  the two shared workflows.

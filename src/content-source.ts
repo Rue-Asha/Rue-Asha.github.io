@@ -24,7 +24,10 @@ import type { ContentFile, ContentKind, FieldError } from "./types.ts";
 /** The only directory ever read as a source of pages (BR1.1). */
 export const CONTENT_ROOT = "content";
 
-/** The two content kinds, and the directory each is derived from (BR1.3). */
+/**
+ * The two top content directories and the kind each derives (BR1.3). The third
+ * kind, `subpage`, is derived from depth below a project (S1).
+ */
 const KIND_DIRECTORIES: ReadonlyArray<{
   directory: string;
   kind: ContentKind;
@@ -35,6 +38,9 @@ const KIND_DIRECTORIES: ReadonlyArray<{
 
 /** The single content file inside an item directory. Everything else is an asset. */
 const INDEX_FILE = "index.md";
+
+/** How many directory levels below its project a sub-page may sit (S1). */
+const MAX_SUBPAGE_DEPTH = 2;
 
 export interface ContentSourceResult {
   /**
@@ -62,6 +68,11 @@ function toRepoRelative(repoRoot: string, absolute: string): string {
   return path.relative(repoRoot, absolute).split(path.sep).join("/");
 }
 
+interface DirectoryEntry {
+  readonly name: string;
+  readonly isDirectory: boolean;
+}
+
 /**
  * Read a directory, distinguishing "it is not there" from "it could not be read".
  *
@@ -74,7 +85,7 @@ async function readDirectoryEntries(
   absolutePath: string,
   repoRoot: string,
   errors: FieldError[],
-): Promise<{ name: string; isDirectory: boolean }[]> {
+): Promise<DirectoryEntry[]> {
   try {
     const entries = await readdir(absolutePath, { withFileTypes: true });
     return entries.map((entry) => ({
@@ -110,20 +121,26 @@ function describeCause(cause: unknown): string {
 /**
  * Collect every file inside an item directory other than its `index.md`.
  *
- * Nesting below one level is not content: a directory inside an item directory
- * holds that item's assets, never a second item (`entities.md` § ContentFile
- * entity constraints). They are copied beside the item's page at write time and
- * referenced with relative links from the body (FA2, CA3).
+ * In a post, nesting below one level is not content: a directory inside the
+ * post's directory holds that post's assets, never a second item (`entities.md`
+ * § ContentFile entity constraints). In a project or sub-page, a nested
+ * directory with its own `index.md` is a sub-page and owns its files, so the
+ * walk stops there (`stopAtPages`, S1). Assets are copied beside the page that
+ * owns them at write time and referenced with relative links from the body
+ * (FA2, CA3).
  */
 async function collectAssets(
   itemDirectory: string,
   repoRoot: string,
   errors: FieldError[],
+  stopAtPages: boolean,
 ): Promise<string[]> {
   const assets: string[] = [];
 
   const walk = async (directory: string): Promise<void> => {
     const entries = await readDirectoryEntries(directory, repoRoot, errors);
+    if (stopAtPages && directory !== itemDirectory && entries.some(isIndexFile))
+      return;
     for (const entry of entries) {
       const absolute = path.join(directory, entry.name);
       if (entry.isDirectory) {
@@ -232,6 +249,147 @@ function parseFrontMatter(
 }
 
 /**
+ * W1 steps 4 to 6 for one `index.md`: parse its front matter, read the draft
+ * mark, and drop a draft. `undefined` means an error was recorded or the item is
+ * a draft; either way nothing of it is published.
+ */
+function publishedMatter(
+  raw: string,
+  relativeIndexPath: string,
+  errors: FieldError[],
+): { frontMatter: Record<string, unknown>; body: string } | undefined {
+  // W1 step 4 — split and parse the front matter (BR1.9).
+  const parsed = parseFrontMatter(raw, relativeIndexPath);
+  if (parsed.error) {
+    errors.push(parsed.error);
+    return undefined;
+  }
+
+  // W1 step 5 — read the draft mark (BR1.6).
+  const draft = readDraftMark(parsed.frontMatter, relativeIndexPath);
+  if (draft.error) {
+    errors.push(draft.error);
+    return undefined;
+  }
+
+  // W1 step 6 — drop every draft from everything downstream (BR1.7).
+  if (draft.isDraft) return undefined;
+
+  return { frontMatter: parsed.frontMatter, body: parsed.body };
+}
+
+function isIndexFile(entry: DirectoryEntry): boolean {
+  return entry.name === INDEX_FILE && !entry.isDirectory;
+}
+
+interface SubPageWalk {
+  readonly repoRoot: string;
+  readonly items: ContentFile[];
+  readonly errors: FieldError[];
+}
+
+/**
+ * Load the sub-pages below a project: every directory under it holding its own
+ * `index.md`, at most {@link MAX_SUBPAGE_DEPTH} levels down (S1).
+ *
+ * A directory without an `index.md` belongs to the page above it as assets, but
+ * it is still searched: a page buried below it is built or reported, never
+ * silently copied as a raw file. Nothing below a draft or a faulty page is
+ * loaded, so a draft hides its whole subtree.
+ */
+async function loadSubPages(
+  directory: string,
+  entries: readonly DirectoryEntry[],
+  segments: readonly string[],
+  walk: SubPageWalk,
+): Promise<void> {
+  const { repoRoot, items, errors } = walk;
+
+  for (const entry of entries) {
+    if (!entry.isDirectory) continue;
+
+    const pageDirectory = path.join(directory, entry.name);
+    const pageSegments = [...segments, entry.name];
+    const pageEntries = await readDirectoryEntries(
+      pageDirectory,
+      repoRoot,
+      errors,
+    );
+    if (pageEntries.some(isIndexFile)) {
+      const page = await loadSubPage(pageDirectory, pageSegments, walk);
+      if (page === undefined) continue;
+      items.push(page);
+    }
+    await loadSubPages(pageDirectory, pageEntries, pageSegments, walk);
+  }
+}
+
+/** One sub-page directory, checked the way {@link loadContent} checks an item. */
+async function loadSubPage(
+  pageDirectory: string,
+  segments: readonly string[],
+  walk: SubPageWalk,
+): Promise<ContentFile | undefined> {
+  const { repoRoot, errors } = walk;
+  const relativeDirectory = toRepoRelative(repoRoot, pageDirectory);
+  const relativeIndexPath = `${relativeDirectory}/${INDEX_FILE}`;
+
+  if (segments.length - 1 > MAX_SUBPAGE_DEPTH) {
+    errors.push(
+      fieldError(
+        relativeIndexPath,
+        "depth",
+        `is ${String(segments.length - 1)} levels below its project; a sub-page may sit ` +
+          `at most ${String(MAX_SUBPAGE_DEPTH)} levels down.`,
+      ),
+    );
+    return undefined;
+  }
+
+  // Every segment is part of the published URL, including a directory above the
+  // page that holds no index.md of its own.
+  if (!segments.every(isValidSlug)) {
+    errors.push(
+      fieldError(
+        relativeDirectory,
+        "slug",
+        "must be lowercase, kebab-case, ASCII only in every directory below the " +
+          "project — each one is a published URL segment.",
+      ),
+    );
+    return undefined;
+  }
+
+  let rawContent: string;
+  try {
+    rawContent = await readFile(path.join(pageDirectory, INDEX_FILE), "utf8");
+  } catch (cause) {
+    errors.push(
+      fieldError(
+        relativeDirectory,
+        INDEX_FILE,
+        `could not be read: ${describeCause(cause)}`,
+      ),
+    );
+    return undefined;
+  }
+
+  const published = publishedMatter(rawContent, relativeIndexPath, errors);
+  if (published === undefined) return undefined;
+
+  return {
+    path: relativeIndexPath,
+    directory: relativeDirectory,
+    kind: "subpage",
+    slug: path.basename(pageDirectory),
+    segments,
+    ...published,
+    isDraft: false,
+    assets: await collectAssets(pageDirectory, repoRoot, errors, true),
+  };
+}
+
+/**
  * Load every item under `content/`, in the order W1 specifies.
  *
  * The ordering of the checks below is W1 steps 1 to 7 exactly, and it is
@@ -303,35 +461,36 @@ export async function loadContent(
         continue;
       }
 
-      // W1 step 4 — split and parse the front matter (BR1.9).
-      const parsed = parseFrontMatter(rawContent, relativeIndexPath);
-      if (parsed.error) {
-        errors.push(parsed.error);
-        continue;
-      }
+      // W1 steps 4 to 6.
+      const published = publishedMatter(rawContent, relativeIndexPath, errors);
+      if (published === undefined) continue;
 
-      // W1 step 5 — read the draft mark (BR1.6).
-      const draft = readDraftMark(parsed.frontMatter, relativeIndexPath);
-      if (draft.error) {
-        errors.push(draft.error);
-        continue;
-      }
-
-      // W1 step 6 — drop every draft from everything downstream (BR1.7).
-      if (draft.isDraft) continue;
-
-      const assets = await collectAssets(itemDirectory, repoRoot, errors);
+      const assets = await collectAssets(
+        itemDirectory,
+        repoRoot,
+        errors,
+        kind === "project",
+      );
 
       items.push({
         path: relativeIndexPath,
         directory: relativeDirectory,
         kind,
         slug,
-        frontMatter: parsed.frontMatter,
-        body: parsed.body,
+        segments: [slug],
+        ...published,
         isDraft: false,
         assets,
       });
+
+      if (kind === "project") {
+        await loadSubPages(
+          itemDirectory,
+          await readDirectoryEntries(itemDirectory, repoRoot, errors),
+          [slug],
+          { repoRoot, items, errors },
+        );
+      }
     }
   }
 
@@ -357,7 +516,7 @@ export function findDuplicateSlugs(
 ): FieldError[] {
   const seen = new Map<string, ContentFile[]>();
   for (const item of items) {
-    const key = `${item.kind}:${item.slug}`;
+    const key = `${item.kind}:${item.segments.join("/")}`;
     const group = seen.get(key);
     if (group) group.push(item);
     else seen.set(key, [item]);

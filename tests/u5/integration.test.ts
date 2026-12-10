@@ -24,11 +24,8 @@ import {
   FONT_PRELOAD_PATHS,
   STYLESHEET_PATH,
 } from "../../src/page-renderer/shell.ts";
-import {
-  TEST_BUILD_DATE,
-  TEST_SITE,
-  temporaryOutputRoot,
-} from "../u1/helpers.ts";
+import { todayIso } from "../../src/site-builder.ts";
+import { TEST_SITE, temporaryOutputRoot } from "../u1/helpers.ts";
 import { REPO_ROOT } from "./helpers.ts";
 
 function optionsFor(
@@ -41,8 +38,9 @@ function optionsFor(
     manifestPath,
     site: TEST_SITE,
     homeIntro: "An intro.",
-    buildDate: TEST_BUILD_DATE,
-    startedAt: new Date("2026-09-23T09:00:00.000Z"),
+    // The real tree carries `verified` and `syncedAt` dates from the day they
+    // were written; a fixed past build date would reject them as future dates.
+    buildDate: todayIso(),
   };
 }
 

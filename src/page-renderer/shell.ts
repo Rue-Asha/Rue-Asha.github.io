@@ -57,6 +57,22 @@ export function projectOutputPath(slug: string): string {
   return `projects/${slug}/index.html`;
 }
 
+/** The site path of a sub-page; `segments` are the directories below the project. */
+export function subPagePath(
+  projectSlug: string,
+  segments: readonly string[],
+): string {
+  return `/projects/${[projectSlug, ...segments].join("/")}/`;
+}
+
+/** Output-relative path of a sub-page. */
+export function subPageOutputPath(
+  projectSlug: string,
+  segments: readonly string[],
+): string {
+  return `projects/${[projectSlug, ...segments].join("/")}/index.html`;
+}
+
 /**
  * The site paths of the static assets U5 adds (BR11.3, BR11.4).
  *

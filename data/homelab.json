@@ -1,0 +1,65 @@
+{
+  "source": {
+    "repo": "Rue-Asha/Homelab-Managment",
+    "url": "https://github.com/Rue-Asha/Homelab-Managment",
+    "sha": "a325381fec342128f6f9aa2ae53f87ac6487527b"
+  },
+  "syncedAt": "2026-12-09",
+  "services": [
+    {
+      "name": "Creative Archive",
+      "category": "app",
+      "purpose": "Private archive for music, anime and manga, books and fashion.",
+      "repo": "https://github.com/Rue-Asha/Creative-Archive",
+      "version": "v0.3.0"
+    },
+    {
+      "name": "Life Manager",
+      "category": "app",
+      "purpose": "Weekly-sprint planning with one backlog and a Today view.",
+      "repo": "https://github.com/Rue-Asha/Life-Manager",
+      "version": "v0.11.0"
+    },
+    {
+      "name": "Notes Archive",
+      "category": "app",
+      "purpose": "Private notes with folders, tags, full-text search and a block editor.",
+      "repo": "https://github.com/Rue-Asha/Notes-Archive",
+      "version": "v0.4.0"
+    },
+    {
+      "name": "Rues Arcade",
+      "category": "app",
+      "purpose": "Party games for one shared device, passed around the table.",
+      "repo": "https://github.com/Rue-Asha/Rues-Arcade",
+      "version": "v0.7.4"
+    },
+    {
+      "name": "Rues Cooking Hub",
+      "category": "app",
+      "purpose": "Recipe archive with a weekly meal plan and a shopping list.",
+      "repo": "https://github.com/Rue-Asha/Rues-Cooking-Hub",
+      "version": "v0.4.0"
+    },
+    {
+      "name": "Pi-hole",
+      "category": "network",
+      "purpose": "DNS filtering and name resolution for the home network."
+    },
+    {
+      "name": "Tailscale subnet router",
+      "category": "network",
+      "purpose": "Private access to the homelab from outside the LAN, and HTTPS names for the apps."
+    },
+    {
+      "name": "Check runner",
+      "category": "delivery",
+      "purpose": "Shared self-hosted runner for pull-request checks, one instance per repository, holding no credentials."
+    },
+    {
+      "name": "Deploy runner",
+      "category": "delivery",
+      "purpose": "Self-hosted runner that plans, applies and deploys on merge to main, behind an egress firewall."
+    }
+  ]
+}
