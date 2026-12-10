@@ -16,7 +16,7 @@ I make most changes to the Homelab repository with an AI agent. Until
 2026-10-03 the two rules that mattered most, run the checks before committing
 and never apply Terraform or run a playbook against real hosts without asking,
 lived only as prose in the agent's instructions. It followed them most of the
-time, not by construction. A hook script from September had never been
+time, and nothing enforced them. A hook script from September had never been
 registered, so it never ran.
 
 ## Options considered

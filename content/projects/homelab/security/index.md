@@ -65,8 +65,8 @@ rulesets on `main`, read with `gh api repos/Rue-Asha/<repo>/rulesets` on
 | Life-Manager      | `ci / ci` and the three baseline checks, branch up to date           | no deletion, no force push                        |
 | Rues-Cooking-Hub  | `ci / ci` and the three baseline checks, branch up to date           | no deletion, no force push                        |
 | Rues-Arcade       | none                                                                 | pull request required, no deletion, no force push |
-| Creative-Archive  | no ruleset applied                                                   | —                                                 |
-| Notes-Archive     | no ruleset                                                           | —                                                 |
+| Creative-Archive  | no ruleset applied                                                   | none                                              |
+| Notes-Archive     | no ruleset                                                           | none                                              |
 
 None of the four rulesets has a bypass, and that includes me: my own fixes go
 through a pull request and wait for the same checks. In the Homelab repo that matters
@@ -188,12 +188,11 @@ matter are hooks rather than sentences in its instructions.
   the same evening: once CI was required on `main`, a commit that skipped the
   local hook could no longer get anywhere, so the hook guarded nothing CI
   didn't. The agent's instructions still tell it not to pass the flag, but
-  that is a sentence, not a guarantee.
+  nothing enforces that.
 
 CI is the authority because it is the only gate that doesn't run where the
 change was made. The hooks run on my machine and inside the agent's harness,
 and either of us could skip them. CI runs the same `proof.sh`, over the whole
 repo, from a clean checkout on a runner that holds nothing, and the ruleset
 won't merge without it, for me or the agent. The commit hook stays because it
-saves a push-and-wait round trip per mistake, not because anything depends on
-it.
+saves a push-and-wait round trip per mistake; nothing depends on it.

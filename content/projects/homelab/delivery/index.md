@@ -194,28 +194,28 @@ its method.
 - **Deploy runs since CD started:** 84 runs of `deploy.yml` from 2026-10-04 to
   2026-12-09, 71 green, 12 red and 1 cancelled; median 125 seconds over the
   green runs, p90 228 seconds; runs that only planned and skipped the deploy
-  count too — measured 2026-12-09; method: every run in the range from the
+  count too; measured 2026-12-09; method: every run in the range from the
   GitHub API, duration from the start of the run to its last update, median
   over the successful runs.
 - **Release tag to finished deploy:** median 1056.5 seconds (17.6 minutes) over
   32 releases tagged from 2026-10-07 to 2026-11-25, p90 1776 seconds; 1036
-  seconds without one release whose pin PR stayed open for about 44 hours —
+  seconds without one release whose pin PR stayed open for about 44 hours;
   measured 2026-12-09; method: from the start of the app's release run (the tag
   push) to the end of the green deploy run on the pin PR's merge commit; 12 of
   44 releases couldn't be paired that way and are left out.
 - **Creative-Archive pull request check, before the overhaul:** median 924.5
   seconds (15.4 minutes), p90 2834 seconds (47.2 minutes), end-to-end step
   median 821 seconds, over 20 check runs on 16 PRs from 2026-11-01 to
-  2026-12-06 — measured 2026-12-09; method: the check job's duration from the
+  2026-12-06; measured 2026-12-09; method: the check job's duration from the
   jobs API, queue time left out, failed runs counted.
 - **Creative-Archive pull request check, after the overhaul:** median 447
   seconds (7.5 minutes), end-to-end step median 281 seconds, over 7 check runs
   on 5 PRs on the afternoon of 2026-12-09; 2 of the 7 runs were red, 3 of the 5
-  PRs are open Dependabot PRs — measured 2026-12-09; method: as before,
+  PRs are open Dependabot PRs; measured 2026-12-09; method: as before,
   counting only runs of the new check created after the overhaul merged.
 - **Rollbacks:** 1, the deliberate test on 2026-10-04; none of the other 11 red
-  deploy runs rolled back, though the log of one of them can no longer be read
-  — measured 2026-12-09; method: count the red `deploy.yml` runs whose log
+  deploy runs rolled back, though the log of one of them can no longer be read;
+  measured 2026-12-09; method: count the red `deploy.yml` runs whose log
   contains the role's "Rolled back to" message.
 
 ## Known gaps

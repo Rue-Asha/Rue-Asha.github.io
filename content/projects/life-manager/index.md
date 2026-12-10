@@ -35,7 +35,7 @@ on a LAN or VPN.
   projects beside the todos.
 - Pushes planned todos, recurring rules and exams one way to Proton Calendar,
   one calendar per aspect, when the `proton` CLI is configured.
-- Has its own phone interface with a pill bar, not a squeezed desktop one.
+- Has its own phone interface with a pill bar.
 
 ## Stack
 

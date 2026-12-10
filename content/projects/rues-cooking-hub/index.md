@@ -20,8 +20,8 @@ related:
 
 A recipe I find on the web should end up cooked, planned and bought without
 retyping it. The app is a single-household tool, self-hosted, with no account,
-and its data sits in one SQLite file. Its loop is the point: a recipe goes
-from a link to a scaled, merged, aisle-grouped shopping list in a few steps.
+and its data sits in one SQLite file. Its loop takes a recipe from a link to a
+scaled, merged, aisle-grouped shopping list in a few steps.
 
 ## What it does
 
