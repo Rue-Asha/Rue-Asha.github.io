@@ -7,6 +7,7 @@
 - run: `npm run build && npm run preview` → http://localhost:4173
 - ship: pr
 - release: none
+- proof-full-skip: `README.md, AGENTS.md, openspec/*, docs/*, .github/*`
 
 `proof` = `check` (build, page coverage, link check) then the unit suite. `proof:full` adds `typecheck`, `lint` and
 `format:check`, which is what CI runs.

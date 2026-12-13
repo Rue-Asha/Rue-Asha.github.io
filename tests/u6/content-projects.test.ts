@@ -264,7 +264,7 @@ const BASE_POSTS = {
   },
   "my-own-ai-workflow": {
     bodySha256:
-      "7b1c575a049ab69b888bbb62ba5e22987ca487e99356b0710eef2b630bc4b7c0",
+      "a7dc633d4563feb2098f156b342671ffc00093ff92a85e72ca8de6a6bb96cce1",
     frontmatter:
       '{"title":"My own AI workflow","summary":"Why vibe coding wasn\'t enough, what I took from AI-DLC and a talk on agent harnesses, and the workflow I ended up building for one person.","date":"2026-10-17T00:00:00.000Z"}',
   },
