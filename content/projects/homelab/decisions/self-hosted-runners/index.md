@@ -3,7 +3,7 @@ title: Self-hosted runners in the LAN
 summary: Deploys and pull-request checks run on two self-hosted runners in the LAN, one holding the credentials and one running pull-request code.
 status: accepted
 date: 2026-10-04
-verified: 2026-12-09
+verified: 2026-12-13
 related:
   - /projects/homelab/delivery/
   - /projects/homelab/security/
@@ -48,7 +48,8 @@ another self-hosted runner.
 - The check runner is persistent, because an ephemeral one would need a
   registration credential on the box. A malicious job could leave something
   behind for the next one; the worst case is a wrong green check.
-- When it's down, no pull request in the six repositories gets its checks
-  until I point them back at a hosted runner, and where a ruleset requires
-  them the merge waits. Its instances share one network, so two
+- When it's down, the [picker](/projects/homelab/delivery/#picking-the-runner)
+  sees its runner offline and sends the checks to a GitHub-hosted runner, so no
+  merge waits for it. The same picker keeps a second suite off the box while one
+  runs, since two at once timed out on its four cores. Its instances share one network, so two
   repositories' test servers can collide, and that isn't fixed yet.

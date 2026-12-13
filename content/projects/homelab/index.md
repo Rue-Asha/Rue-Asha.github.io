@@ -56,8 +56,8 @@ pass.
 
 [![Container view of the homelab. On one Proxmox host: a check runner that runs pull-request checks for GitHub; a deploy runner that applies Terraform after my approval and deploys the app guests with Ansible over SSH; five app guests, each with nginx, a Node app and SQLite; the Tailscale router, which proxies HTTPS from my devices to each app's nginx; and Pi-hole for DNS.](c4-container.svg)](c4-container.svg)
 
-A change to the homelab starts as a pull request. The check runner runs its
-checks; it executes code from pull requests, so it holds no credentials and
+A change to the homelab starts as a pull request. A picker job decides whether
+the check runner or a GitHub-hosted runner runs its checks; it executes code from pull requests, so it holds no credentials and
 its firewall keeps it away from the guests and the Proxmox host. A ruleset
 blocks the merge until every required check is green, and it has no bypass,
 for me included.

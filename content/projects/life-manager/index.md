@@ -63,18 +63,21 @@ on a LAN or VPN.
 
 ## Testing and releases
 
-The check is `ci / ci`: pull requests run on the check runner, pushes to `main`
-on a GitHub-hosted one. The gate runs svelte-check, builds the tarball once,
-runs 366 unit tests and then 489 end-to-end tests against the unpacked tarball,
-about 10 minutes in the green push run of 2026-12-09. It is the old layout from
-the [Delivery](/projects/homelab/delivery/#ci-test-overhaul) page: the whole
-suite on every pull request, on one worker, with no retry and no nightly run.
+The check is `checks / build-and-test`: on a pull request the
+[picker](/projects/homelab/delivery/#picking-the-runner) chooses the check
+runner or a GitHub-hosted one, and a push to `main` runs on a GitHub-hosted
+one. The gate runs svelte-check, builds the tarball once, runs the unit tests
+and then the end-to-end suite without the `@nightly` tests against the unpacked
+tarball, on three workers with one retry in CI. A nightly workflow runs the
+whole suite. This follows the layout from the
+[Delivery](/projects/homelab/delivery/#ci-test-overhaul) page.
 
 A release is a tag. The workflow checks it against `package.json` and the green
 CI run on that commit, publishes the tested tarball with a checksum and a
 provenance attestation, builds a container image from that tarball and opens
 the pin pull request in the Homelab repo. The ruleset on `main` requires
-`ci / ci` and the three security-baseline checks, with no bypass.
+`checks / build-and-test` and the three security-baseline checks, with no
+bypass.
 
 ## Runs on
 
@@ -93,5 +96,3 @@ What is missing:
   the setting.
 - The Proton sync can't log in on its own. When Proton asks for a CAPTCHA or
   the session expires, I log in again on the server.
-- It is still on the old CI layout, so the end-to-end step is the slow part of
-  every pull request.

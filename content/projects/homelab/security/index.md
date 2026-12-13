@@ -2,7 +2,7 @@
 title: Security
 summary: The controls around the homelab, from the shared baseline and rulesets to the egress firewall, secrets, network access and agent gates.
 order: 3
-verified: 2026-12-09
+verified: 2026-12-13
 related:
   - /projects/homelab/delivery/
   - /projects/homelab/decisions/shared-security-baseline/
@@ -40,45 +40,40 @@ name, so renaming a job is a breaking change.
 Callers pin the baseline to a full commit SHA with the version as a comment,
 never to a branch or a tag:
 
-| Repo                                                                         | Pinned to |
-| ---------------------------------------------------------------------------- | --------- |
-| Homelab-Managment                                                            | v1.2.0    |
-| Life-Manager, Rues-Arcade, Rues-Cooking-Hub, Creative-Archive, Notes-Archive | v1.1.0    |
-| Rue-Asha.github.io (this site)                                               | v1.0.0    |
+| Repo                                                                                                        | Pinned to |
+| ----------------------------------------------------------------------------------------------------------- | --------- |
+| Homelab-Managment, Life-Manager, Rues-Arcade, Rues-Cooking-Hub, Creative-Archive, Notes-Archive (read 2026-12-13) | v1.4.1    |
+| Rue-Asha.github.io (this site)                                                                              | v1.0.0    |
 
-The three jobs are the same in all three versions. v1.1.0 added the release
-bump workflow beside the baseline, and v1.2.0 added an input that switches
-dependency review off for private repos that can't run it. Dependabot opens a
-pull request for each newer version in every repo but Notes-Archive, which has
-no Dependabot config yet, and moving a repo up stays a merge I choose; those
-pull requests are open in four of the app repos and in this site's repo.
+The three jobs are the same in all versions. v1.1.0 added the release bump
+workflow beside the baseline, v1.2.0 an input that switches dependency review
+off for private repos that can't run it, and v1.3.0 the
+[runner picker](/projects/homelab/delivery/#picking-the-runner), which v1.4.0
+and v1.4.1 gave its cap. Dependabot opens a pull request for each newer
+version, and moving a repo up stays a merge I choose; this site's two are
+open.
 
 ## Rulesets
 
 A check only protects anything if a red one stops the merge. These are the
 rulesets on `main`, read with `gh api repos/Rue-Asha/<repo>/rulesets` on
-2026-12-09:
+2026-12-13:
 
-| Repo              | Required checks                                                      | Other rules                                       |
-| ----------------- | -------------------------------------------------------------------- | ------------------------------------------------- |
-| Homelab-Managment | `proof` and the three baseline checks, branch up to date with `main` | pull request required                             |
-| Life-Manager      | `ci / ci` and the three baseline checks, branch up to date           | no deletion, no force push                        |
-| Rues-Cooking-Hub  | `ci / ci` and the three baseline checks, branch up to date           | no deletion, no force push                        |
-| Rues-Arcade       | none                                                                 | pull request required, no deletion, no force push |
-| Creative-Archive  | no ruleset applied                                                   | none                                              |
-| Notes-Archive     | no ruleset                                                           | none                                              |
+| Repo              | Required checks                                                           | Other rules                         |
+| ----------------- | ------------------------------------------------------------------------- | ----------------------------------- |
+| Homelab-Managment | `proof` and the three baseline checks, branch up to date with `main`      | pull request required, no deletion, no force push |
+| Each of the five apps | `checks / build-and-test` and the three baseline checks, branch up to date | pull request required, no deletion, no force push |
 
-None of the four rulesets has a bypass, and that includes me: my own fixes go
+None of the six rulesets has a bypass, and that includes me: my own fixes go
 through a pull request and wait for the same checks. In the Homelab repo that matters
 most, because a merge there is a deploy.
 
-Three app repos are behind. Creative-Archive's ruleset is written down in its
-[release runbook](https://github.com/Rue-Asha/Creative-Archive/blob/main/docs/release.md)
-but not applied yet, and it already names the check the
-[CI test overhaul](/projects/homelab/delivery/#ci-test-overhaul) renamed to
-`checks / build-and-test`. Notes-Archive has no ruleset, and Rues-Arcade's
-requires pull requests but no checks. In those three a red check doesn't block
-a merge. What still holds everywhere is the release: an app's `release.yml`
+Until 2026-12-13 three app repos were behind: Creative-Archive had no ruleset
+applied, Notes-Archive had none and Rues-Arcade's asked for no checks, so a red
+check didn't block a merge there. The CI overhaul closed that gap, and the
+rulesets now name the renamed check from the
+[CI test overhaul](/projects/homelab/delivery/#ci-test-overhaul). The release
+is a second line of defence: an app's `release.yml`
 only publishes a commit whose push run on `main` was green. Workflow runs from
 outside contributors need my approval in all six repos.
 
