@@ -66,13 +66,14 @@ a note takes one action. The archive is for one person: no sign-in, no sharing.
 
 ## Testing and releases
 
-The check is `ci / ci`: pull requests run on the check runner, pushes to `main`
-on a GitHub-hosted one. The gate runs svelte-check with warnings as failures,
-builds the tarball once, runs 401 unit tests and then the end-to-end suite
-against the unpacked tarball: 637 passed and 109 skipped in 10.7 minutes on
-2026-12-09, on a phone and a desktop viewport and one worker. It is the old
-layout from the [Delivery](/projects/homelab/delivery/#ci-test-overhaul) page,
-with no retry and no nightly run.
+The check is `checks / build-and-test`: on a pull request the
+[picker](/projects/homelab/delivery/#picking-the-runner) chooses the check
+runner or a GitHub-hosted one, and a push to `main` runs on a GitHub-hosted
+one. The gate runs svelte-check with warnings as failures, builds the tarball once, runs the unit tests
+and then the end-to-end suite without the `@nightly` tests against the unpacked
+tarball, on three workers with one retry in CI. A nightly workflow runs the
+whole suite. This follows the layout from the
+[Delivery](/projects/homelab/delivery/#ci-test-overhaul) page.
 
 A release is a tag. The workflow checks it, waits for the green CI run on that
 commit, publishes the tested tarball with a checksum and a provenance
@@ -90,9 +91,6 @@ pinned to.
 Released as v0.4.0 on 2026-11-19, 5 releases since v0.1.0 on 2026-11-03. What
 is missing:
 
-- A ruleset. None is applied to `main`, so a red check doesn't stop a merge.
 - A trash or an undo. Deleting a note or a folder asks first, and removed
   uploads stay for one hour only.
 - Merging edits. If two devices edit one note, the last write wins.
-- The new CI layout, and a Dependabot config for the pinned actions that the
-  other apps have.

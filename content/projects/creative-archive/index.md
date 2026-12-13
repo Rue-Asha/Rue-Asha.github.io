@@ -91,8 +91,6 @@ it is pinned to.
 Released as v0.3.0 on 2026-11-17, 6 releases since v0.1.0 on 2026-11-01. What
 is missing:
 
-- A ruleset. None is applied to `main` yet, so nothing makes a red check block
-  a merge. A release still only publishes a commit whose CI run was green.
 - Proof for the overhaul. The check fell from a median of 15.4 to 7.5 minutes,
   but on 7 runs from one afternoon. My target, an end-to-end step of at most
   400 seconds at the median, is judged over the next five merged pull

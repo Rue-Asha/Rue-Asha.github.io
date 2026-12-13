@@ -3,7 +3,7 @@ title: CI test overhaul, piloted in Creative-Archive
 summary: Creative-Archive, as the pilot for all five apps, moves tests down to a component tier, makes its end-to-end suite parallel and diagnosable, and runs the long tests nightly.
 status: accepted
 date: 2026-12-09
-verified: 2026-12-09
+verified: 2026-12-13
 related:
   - /projects/homelab/delivery/
   - /projects/homelab/decisions/self-hosted-runners/
@@ -54,5 +54,8 @@ runs everything.
 - My target, an end-to-end step median of at most 400 seconds over the next
   five merged PRs, can't be judged yet: two have merged.
 - A regression only a `@nightly` test catches shows up the next morning.
-- Four apps are still on the old layout, and the renamed check means
-  Life-Manager's and Rues-Cooking-Hub's rulesets must change when they follow.
+- The four other apps followed, and every ruleset now requires the renamed
+  check. I haven't re-measured them, so the numbers above stay the pilot's.
+- Which runner a check gets is decided per pull request by the
+  [picker](/projects/homelab/delivery/#picking-the-runner), so run times also
+  depend on whether it sent the run to the check runner or to GitHub-hosted.

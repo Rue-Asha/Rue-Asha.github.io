@@ -69,19 +69,20 @@ scaled, merged, aisle-grouped shopping list in a few steps.
 
 ## Testing and releases
 
-The check is `ci / ci`: pull requests run on the check runner, pushes to `main`
-on a GitHub-hosted one. The gate runs svelte-check with warnings as failures,
-builds the tarball once, runs 425 unit tests and then the end-to-end suite
-against the unpacked tarball: 689 passed and 119 skipped in 16.9 minutes on
-2026-12-09, on a phone and a desktop viewport and one worker. It is the old
-layout from the [Delivery](/projects/homelab/delivery/#ci-test-overhaul) page,
-with no retry and no nightly run.
+The check is `checks / build-and-test`: on a pull request the
+[picker](/projects/homelab/delivery/#picking-the-runner) chooses the check
+runner or a GitHub-hosted one, and a push to `main` runs on a GitHub-hosted
+one. The gate runs svelte-check with warnings as failures, builds the tarball once, runs the unit tests
+and then the end-to-end suite without the `@nightly` tests against the unpacked
+tarball, on three workers with one retry in CI. A nightly workflow runs the
+whole suite. This follows the layout from the
+[Delivery](/projects/homelab/delivery/#ci-test-overhaul) page.
 
 A release is a tag, written down in `docs/release.md`. The workflow checks it
 against `package.json` and the green CI run on that commit, publishes the tested
 tarball with a checksum and a provenance attestation, and opens the pin pull
-request in the Homelab repo. The ruleset on `main` requires `ci / ci` and the
-three security-baseline checks, with no bypass.
+request in the Homelab repo. The ruleset on `main` requires `checks / build-and-test`
+and the three security-baseline checks, with no bypass.
 
 ## Runs on
 
@@ -99,5 +100,3 @@ is missing:
   and it has neither.
 - Undo. Deleting a plan entry, a list item or the checked items is immediate,
   by decision.
-- The new CI layout. The end-to-end step is about 17 of the 18 minutes a run
-  needs.

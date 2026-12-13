@@ -65,14 +65,14 @@ It declares no runtime dependencies.
 
 ## Testing and releases
 
-The check is `ci / ci`: pull requests run on the check runner, pushes to `main`
-on a GitHub-hosted one. The gate runs svelte-check with warnings as failures,
-builds the tarball once, runs 499 unit tests and then the end-to-end suite
-against the unpacked tarball: 902 passed and 44 skipped in 16.4 minutes on
-2026-12-09, in a phone project (390 by 844, touch) and a desktop one (1280 by
-800). It is the old layout from the
-[Delivery](/projects/homelab/delivery/#ci-test-overhaul) page, with no retry and
-no nightly run.
+The check is `checks / build-and-test`: on a pull request the
+[picker](/projects/homelab/delivery/#picking-the-runner) chooses the check
+runner or a GitHub-hosted one, and a push to `main` runs on a GitHub-hosted
+one. The gate runs svelte-check with warnings as failures, builds the tarball once, runs the unit tests
+and then the end-to-end suite without the `@nightly` tests against the unpacked
+tarball, on three workers with one retry in CI. A nightly workflow runs the
+whole suite. This follows the layout from the
+[Delivery](/projects/homelab/delivery/#ci-test-overhaul) page.
 
 A release is a tag. The workflow checks it against `package.json` and the green
 CI run on that commit, publishes the tested tarball with a checksum and a
@@ -92,7 +92,3 @@ Released as v0.7.4 on 2026-11-16, 13 releases since v0.1.0 on 2026-10-05. What
 is missing:
 
 - Charade, the one announced game.
-- A required check. The ruleset on `main` asks for a pull request but not for
-  `ci / ci`, so a red pull request can still merge.
-- The new CI layout. The end-to-end step is about 16 of the 17 minutes a run
-  needs.

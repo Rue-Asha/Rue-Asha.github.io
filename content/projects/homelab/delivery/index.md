@@ -2,7 +2,7 @@
 title: Delivery
 summary: How a change reaches a running app, through two runners, approval-gated applies and pinned releases.
 order: 2
-verified: 2026-12-09
+verified: 2026-12-13
 related:
   - /projects/homelab/security/
   - /projects/homelab/decisions/self-hosted-runners/
@@ -27,7 +27,7 @@ that holds the keys never runs code from a pull request.
 
 |              | Check runner                                                         | Deploy runner                                                                      |
 | ------------ | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Runs         | the pull request checks of the six repos that deploy to the homelab  | `deploy.yml` of the Homelab repo, nothing else                                     |
+| Runs         | the pull request checks of the six repos, when the picker allows it | `deploy.yml` of the Homelab repo, nothing else                                     |
 | Started by   | pull requests, pushes to the Homelab repo's `main`, one nightly run  | a push to `main` or a manual run, and only from `main`                             |
 | Holds        | no credentials                                                       | the deploy key, its own Proxmox API token, the vault password, the Terraform state |
 | Can reach    | DNS and web traffic to the internet; no guest, not the hypervisor    | the guests over SSH, the Proxmox API, web traffic to the internet                  |
@@ -43,6 +43,40 @@ for the next job and fake a green check. Workflow runs from outside
 contributors need my approval in every repo, and a check in the Homelab repo
 fails any of its workflows that pairs an untrusted trigger, such as a pull
 request, with a self-hosted runner other than the check runner.
+
+## Picking the runner
+
+The check runner has four cores, and two full end-to-end suites at once timed
+out on it while each passed alone in 9 to 13 minutes. So a pull request
+doesn't go to it by default. Each of the six repos starts its checks with a
+`pick` job from
+[`picker.yml`](https://github.com/Rue-Asha/ci/blob/main/.github/workflows/picker.yml)
+in `Rue-Asha/ci`, and the heavy jobs run on whatever runner it returns: the
+check runner, or a GitHub-hosted one.
+
+It picks the check runner only if all of these hold:
+
+- fewer `homelab-check` jobs are busy or queued across the six repos than the
+  limit, which is 1 by default;
+- the calling repo's own runner is online and idle, and no job of that repo is
+  already waiting for it;
+- the pull request has credentials, which Dependabot and fork pull requests
+  don't;
+- a second count right after the decision still stays under the limit.
+
+Anything else, including a failed or slow API call, sends the checks to
+GitHub-hosted, and the job summary says why, for example
+`homelab cap reached: 1/1 busy`. The pick job itself always ends green, and the
+checks fall back to hosted if it is lost. It runs on its own small runner, reads
+only runner and run state through a GitHub App with Actions and Administration
+read access, and never checks out the caller's code. The security baseline and
+the release workflows don't use it and always run hosted.
+
+The limit is soft. A pick only becomes visible to the others once its check job
+has the label, so two picks that start within the same few seconds can both
+pass. A random wait of up to 15 seconds and the second count narrow that
+window; neither closes it. It has happened once with two pull requests, and
+both runs were green. A real lock on the check runner is not built.
 
 App release builds use neither. The tarball that gets deployed is built and
 tested by the push to `main` on a GitHub-hosted runner, so nothing that ships
@@ -142,7 +176,8 @@ I overhauled one repo first,
 ([PR #17](https://github.com/Rue-Asha/Creative-Archive/pull/17), merged
 2026-12-09), and wrote its
 [scope](https://github.com/Rue-Asha/Creative-Archive/blob/main/openspec/changes/archive/2026-12-09-ci-test-overhaul/proposal.md)
-so that the other four apps can follow as changes of their own.
+so that the other four apps could follow as changes of their own, which they
+have.
 
 - **Diagnosis first.** In CI a failed test is retried once and keeps its
   trace, and a red run uploads the report. A test that passes on retry shows
@@ -163,7 +198,7 @@ so that the other four apps can follow as changes of their own.
 - **Tiers and a nightly run.** `@smoke` marks the critical journeys and
   `@nightly` the long matrix tests. Pull requests and pushes skip `@nightly`;
   [`nightly.yml`](https://github.com/Rue-Asha/Creative-Archive/blob/main/.github/workflows/nightly.yml)
-  runs everything on the check runner.
+  runs everything, on the check runner when the picker allows it.
 
 The check is now called `checks / build-and-test`, and the release path stayed
 as it was: the push to `main` still builds and tests the tarball that
@@ -180,11 +215,12 @@ median of at most 400 seconds over the next five merged pull requests. The
 step is under that so far, but only two of those five pull requests have
 merged, so the target can't be judged yet.
 
-Life-Manager, Notes-Archive, Rues-Arcade and Rues-Cooking-Hub are still on the
-old layout: their check is `ci / ci`, the whole end-to-end suite runs on every
-pull request against one shared server, nothing is retried and there is no
-nightly run. Each gets its own change from the pilot's scope, and Life-Manager
-and Rues-Cooking-Hub will need their rulesets updated for the new check name.
+Life-Manager, Notes-Archive, Rues-Arcade and Rues-Cooking-Hub followed. All
+five apps now call the same `checks / build-and-test`, run three workers with
+one retry in CI, keep `@nightly` tests out of pull requests and have a nightly
+workflow of their own. The renamed check is in every ruleset (see
+[Rulesets](/projects/homelab/security/#rulesets)). I haven't re-measured the
+other four, so the numbers above are still the pilot's alone.
 
 ## Numbers
 
@@ -220,17 +256,12 @@ its method.
 
 ## Known gaps
 
-- **Four apps on the old CI layout.** Their pull requests still wait for the
-  whole end-to-end suite on one shared server, where a red run can't be told
-  from a flake.
 - **The pilot isn't proven yet.** Its after numbers are one afternoon and five
   pull requests, three of them Dependabot re-runs, and the target can't be
-  judged until five pull requests have merged after the overhaul.
-- **Three app repos can merge on red.** Creative-Archive's ruleset is written
-  down in its release runbook but not applied, Notes-Archive has none, and
-  Rues-Arcade's requires pull requests but no checks (see
-  [Rulesets](/projects/homelab/security/#rulesets)). A red `main` still can't
-  ship, because a release only publishes a commit whose push run was green.
+  judged until five pull requests have merged after the overhaul. The other
+  four apps have no before and after numbers at all.
+- **The cap is soft.** Picks in the same few-second window can both get the
+  check runner, and there is no lock on the box yet.
 - **One shared check runner.** All runner instances on it share one network.
   Each hands its jobs a port of their own, but the ports are only one apart,
   so a suite that starts a server per worker runs into the next repo's port.
