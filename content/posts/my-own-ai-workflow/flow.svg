@@ -93,14 +93,14 @@
 <rect x="244" y="516" width="340" height="64" rx="3" fill="#f5f8f6" stroke="#c0cac5" stroke-width="1.2"/>
 <text x="258" y="539" font-family="Plex Sans, system-ui, sans-serif" font-size="14.5" font-weight="500" fill="#08100d" text-anchor="start">Build</text>
 <text x="572" y="537" font-family="Plex Mono, system-ui, sans-serif" font-size="9.5" font-weight="500" fill="#636e67" text-anchor="end">SUBAGENTS</text>
-<text x="258" y="557" font-family="Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="400" fill="#45524d" text-anchor="start">Builders in parallel, own branch each:</text>
-<text x="258" y="572" font-family="Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="400" fill="#45524d" text-anchor="start">red test → code → proof → commit.</text>
+<text x="258" y="557" font-family="Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="400" fill="#45524d" text-anchor="start">Parallel builders, a branch each: red test,</text>
+<text x="258" y="572" font-family="Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="400" fill="#45524d" text-anchor="start">code, fast proof, commit. Full run reused.</text>
 <line x1="414.0" y1="656" x2="414.0" y2="668" stroke="#c0cac5" stroke-width="1.5"/>
 <rect x="244" y="592" width="340" height="64" rx="3" fill="#dcebf1" stroke="#14607a" stroke-width="1.2"/>
 <text x="258" y="615" font-family="Plex Sans, system-ui, sans-serif" font-size="14.5" font-weight="500" fill="#08100d" text-anchor="start">Verify</text>
 <text x="572" y="613" font-family="Plex Mono, system-ui, sans-serif" font-size="9.5" font-weight="500" fill="#14607a" text-anchor="end">HARNESS</text>
-<text x="258" y="633" font-family="Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="400" fill="#45524d" text-anchor="start">Full tests · spec coverage · fresh review.</text>
-<text x="258" y="648" font-family="Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="400" fill="#45524d" text-anchor="start">Findings go to a fixer, up to 3 rounds.</text>
+<text x="258" y="633" font-family="Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="400" fill="#45524d" text-anchor="start">flow-verify: proof skipped or reused · coverage.</text>
+<text x="258" y="648" font-family="Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="400" fill="#45524d" text-anchor="start">Fresh review: blockers to a fixer, nits wait.</text>
 <line x1="414.0" y1="700" x2="414.0" y2="712" stroke="#c0cac5" stroke-width="1.5"/>
 <rect x="244" y="668" width="340" height="32" rx="3" fill="#0a6e52"/>
 <path d="M260,678.0 l6,6 l-6,6 l-6,-6 z" fill="#ffffff"/>
@@ -108,7 +108,7 @@
 <rect x="244" y="712" width="340" height="64" rx="3" fill="#f5f8f6" stroke="#c0cac5" stroke-width="1.2"/>
 <text x="258" y="735" font-family="Plex Sans, system-ui, sans-serif" font-size="14.5" font-weight="500" fill="#08100d" text-anchor="start">Archive &amp; ship</text>
 <text x="572" y="733" font-family="Plex Mono, system-ui, sans-serif" font-size="9.5" font-weight="500" fill="#636e67" text-anchor="end">SUBAGENTS</text>
-<text x="258" y="753" font-family="Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="400" fill="#45524d" text-anchor="start">Specs synced, learnings written,</text>
+<text x="258" y="753" font-family="Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="400" fill="#45524d" text-anchor="start">Specs synced, role learnings written,</text>
 <text x="258" y="768" font-family="Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="400" fill="#45524d" text-anchor="start">then push, PR, CI, merge.</text>
 <line x1="584" y1="232.0" x2="598" y2="232.0" stroke="#c0cac5" stroke-width="1" stroke-dasharray="3 3"/>
 <text x="604" y="236.0" font-family="Plex Mono, system-ui, sans-serif" font-size="11" font-weight="500" fill="#45524d" text-anchor="start">flow.yaml</text>

@@ -176,6 +176,13 @@ needs and nothing else. The main session doesn't even read source code or
 diffs. It reads short reports, merges branches and keeps track of where things
 stand.
 
+Each brief also names a model tier. Planner and reviewer get the middle tier
+unless the change is a feature, builders and fixers always run on it, and the
+shipper gets the cheapest. A spawn without a tier counts as a defect. My
+learnings are split the same way, into one short file per role (orchestrator,
+planner, builder, verify, ship). A brief points at its own role's file, so
+nobody reads the whole list.
+
 The one exception is exploring the scope. That stays a real conversation
 between the AI and me, because what to build is my call.
 
@@ -186,15 +193,24 @@ triage into one of four tracks:
 
 - **feature** — everything new and bigger. It gets every step.
 - **tweak** — a small piece of new behaviour in something that already exists.
-  It gets a short explore and one combined gate for scope and plan.
+  It gets a short explore and one combined gate for scope and plan. The scope
+  file is its only scope document, and the proposal shrinks to a few lines
+  that link to it.
 - **fix** — restores behaviour that was intended. It starts with a test that
-  reproduces the bug and fails, and has a single gate at the end.
+  reproduces the bug and fails, and has a single gate at the end. If the fix
+  touches 20 or fewer non-test lines and comes with that red-to-green test, the
+  reviewer is skipped and the gate says so.
 - **chore** — no behaviour change: config, dependencies, a refactor. Build,
   check, and one question whether to ship it.
 
+A chore, fix or tweak run also loads much less of the skill up front. The core
+plus the section for its own track is about half of what a run read before:
+13,720 bytes against 27,867 for a tweak. Only a feature reads the full walk.
+
 On top of that, a `live` flag marks anything that touches running
 infrastructure, which with a homelab is a lot of things. Those steps never run
-without my go, and a dry run is part of the evidence.
+without my go, a dry run is part of the evidence, and the reviewer is never
+skipped.
 
 The triage line also carries an **appetite**, borrowed from Shape Up. It is not
 an estimate of how long something will take, but a budget for how much time it
@@ -225,27 +241,46 @@ carry its name, so finding the evidence later is a lookup rather than a
 judgement call.
 
 What counts as proof isn't up to flow. Each repository declares its own check
-commands in its `CLAUDE.md`: a fast one for typecheck, build and unit tests,
+commands in its `AGENTS.md`: a fast one for typecheck, build and unit tests,
 and a full one that adds the end-to-end tests. If a repository has none,
 setting them up becomes the first unit of work. Builders write a scenario's test
 first and watch it fail, then write the code, and commit only once the fast
 check is green.
 
+The full run is the slow one, and I was paying for it far more often than I
+needed to, so it now has two shortcuts. A repository can list globs of files that
+can't affect the end-to-end tests, such as docs and specs, in a
+`proof-full-skip` line. If the branch diff only touches those, the fast check
+is the evidence. And a green full run is recorded under the hash of the git tree
+it ran on, so the next step that asks for it on the same tree, say the wave
+merge and then verification, reuses the result instead of running it again. A
+fixer only runs the fast check plus the end-to-end files its findings touch,
+because the verify round after it is the full gate anyway.
+
 ### Verification
 
-Verification has three layers, run by agents that only find problems and never
-fix them. Whoever writes the evidence shouldn't also be the one grading it.
+Verification has three layers, and none of them fixes anything. Whoever writes
+the evidence shouldn't also be the one grading it.
 
-1. **The full test suite.** Red goes to a fixer agent, not to me.
+1. **The full test suite.** Red goes to a fixer agent, not to me. This layer and
+   the next are one script, `flow-verify`, instead of an agent: it runs the
+   proof or reuses the recorded green run, and a verifier
+   agent used to do this, at several minutes and tens of thousands of tokens a
+   run, for what is a lookup.
 2. **Spec coverage.** For every scenario, the test named after it has to show up
    as *passed* in the output. A test that exists but never ran doesn't count.
+   The script writes the result into `verification.md`.
 3. **A fresh-context review.** An agent that knows nothing but the spec and the
    diff, with no summary from me, so it isn't primed by my reasoning. It looks
    for bugs, for behaviour no scenario covers and especially for weakened tests:
    a red test made green by changing what it expects.
 
-Findings go to a fixer and the round starts again, at most three times. Whatever
-is still open after that goes to Gate 2 as exactly that.
+The reviewer tags every finding as a blocker or a nit. Only blockers, red tests
+and coverage gaps go to a fixer and start another round, at most three times.
+Nits wait for Gate 2, where I decide for each one whether it gets fixed, dropped
+or turned into an issue. Before, every finding set off another fixer, verifier
+and reviewer, and one small tweak ended up with three rounds. Whatever is still
+open after the rounds goes to Gate 2 as exactly that.
 
 ### State on disk
 
